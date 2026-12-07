@@ -301,7 +301,6 @@ class Application {
         [allowedMemberTypes] => [
             "User
         ],
-        [description] =>
         [displayName] User,
         [id] => SOME_GUID
         [isEnabled] => true,
