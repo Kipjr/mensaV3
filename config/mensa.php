@@ -47,12 +47,12 @@ return [
     'service_users' => [
         'users' => [
             [
-                'lidnummer' => 'bar_soos',
+                'key' => 'bar_soos',
                 'name' => 'Bar soos',
                 'token' => env('MENSA_ACCOUNTURL_BAR001'),
             ],
             [
-                'lidnummer' => 'bar_fz',
+                'key' => 'bar_fz',
                 'name' => 'Bar filmzaal',
                 'token' => env('MENSA_ACCOUNTURL_BAR002'),
             ]
