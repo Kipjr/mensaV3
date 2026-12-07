@@ -139,14 +139,14 @@ class MensaAdminController extends MensaCookController
         }
 
         $request->validate([
-            'lidnummer' => 'required',
+            'user_id' => 'required|uuid',
         ]);
 
         if($request->has('bulk')){
-            return redirect(route('mensa.newsignin.bulk', ['mensaId' => $mensa->id, 'lidnummer' => $request->get('lidnummer')]));
+            return redirect(route('mensa.newsignin.bulk', ['mensaId' => $mensa->id, 'userId' => $request->get('user_id')]));
         }
 
-        return redirect(route('signin', ['mensaId' => $mensaId, 'lidnummer' => $request->get('lidnummer')]));
+        return redirect(route('signin', ['mensaId' => $mensaId, 'userId' => $request->get('user_id')]));
     }
 
     public function requestUserLookup(Request $request){
@@ -237,7 +237,7 @@ class MensaAdminController extends MensaCookController
         return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa gesloten voor aanpassingen!');
     }
 
-    public function bulkSignin(Request $request, $mensaId, $lidnummer)
+    public function bulkSignin(Request $request, $mensaId, $userId)
     {
         try {
             $mensa = Mensa::findOrFail($mensaId);
@@ -251,7 +251,7 @@ class MensaAdminController extends MensaCookController
         }
 
         $azureAppInfo = new AzureAppInfo();
-        $user = $azureAppInfo->getAzureUserBy('description', $lidnummer);
+        $user = $azureAppInfo->getAzureUserBy('id', $userId);
 
         if ($user === null) {
             return redirect()->back()->with(
@@ -295,7 +295,6 @@ class MensaAdminController extends MensaCookController
                 $introUser->confirmed = true;
                 $introUser->mensa()->associate($lockedMensa);
                 $introUser->user()->associate($user);
-                $introUser->lidnummer = $user->lidnummer;
                 $introUser->confirmation_code = $confirmationCode;
                 $introUser->vegetarian = !empty($data['vegetarian']);
                 $introUser->allergies = $data['allergies'] ?? null;
