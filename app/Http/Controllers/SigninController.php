@@ -261,7 +261,8 @@ class SigninController extends Controller
 
 
         // We need to update late, because we might retrieve a new mensaUser when we find a duplicate.
-        $mensaUser->cooks = (Auth::check() && Auth::user()->mensa_admin) && ((bool) $request->has('cooks'));
+        $mensaUser->cooks = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) &&
+            (bool) $request->has('cooks');
         $mensaUser->dishwasher = (bool) $request->has('dishwasher');
         $mensaUser->vegetarian = (bool) $request->has('vegetarian');
         $mensaUser->allergies = $request->input('allergies');
