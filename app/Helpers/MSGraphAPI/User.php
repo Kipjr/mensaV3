@@ -5,7 +5,6 @@ namespace App\Helpers\MSGraphAPI;
 use Microsoft\Graph\Graph;
 use GuzzleHttp;
 use Illuminate\Support\Str;
-use Illuminate\Support\Arr;
 
 class User {
     public $id;
@@ -16,8 +15,6 @@ class User {
     public $userPrincipalName;
     public $email;
     public $onPremisesSamAccountName;
-    public $employeeId;
-    public $employeeNumber;
     public $isAdmin;
     public $isUser;
 
@@ -33,8 +30,6 @@ class User {
         }
 
         $extensionAppId = Str::remove('-', config('services.azure.extension_app_id'));
-        $employeeNumberProperty = 'extension_' . $extensionAppId . '_employeeNumber';
-        $descriptionProperty = 'extension_' . $extensionAppId . '_description';
         $mailProperty = 'extension_' . $extensionAppId . '_mail';
 
         $graph = new Graph();
@@ -42,8 +37,7 @@ class User {
         $graph->setAccessToken($token);
 
         $endpoint = '/me';
-        $url = $endpoint . '?$count=true&$orderBy=displayName&$select=id,displayName,surname,givenName,userPrincipalName,mail,onPremisesSamAccountName,employeeId,' .
-            $descriptionProperty . ',' . $employeeNumberProperty . ',' . $mailProperty;
+        $url = $endpoint . '?$select=id,displayName,mail,' . $mailProperty;
 
         $request = $graph->createRequest('GET', $url)
             ->addHeaders(['ConsistencyLevel' => 'eventual'])
@@ -56,13 +50,7 @@ class User {
         $this->givenName = $content['givenName'] ?? null;
         $this->userPrincipalName = $content['userPrincipalName'] ?? null;
 
-        $description = $content[$descriptionProperty] ?? null;
-        $this->description = is_array($description) ? Arr::join($description, ',') : $description;
-
         $this->email = $content[$mailProperty] ?? $content['mail'] ?? null;
-        $this->onPremisesSamAccountName = $content['onPremisesSamAccountName'] ?? null;
-        $this->employeeId = $content['employeeId'] ?? null;
-        $this->employeeNumber = $content[$employeeNumberProperty] ?? null;
     }
 
 }
