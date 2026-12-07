@@ -36,7 +36,7 @@ class SigninController extends Controller
         return $this->handleSignin($request, $mensaUser, $introUser);
     }
 
-    public function newSignin(Request $request, $mensaId, $lidnummer = null){
+    public function newSignin(Request $request, $mensaId, $userId = null){
         if (Auth::check() && Auth::user()->service_user) {
             $allowedIps = array_filter(config('mensa.service_users.whitelisted_ips', []));
 
@@ -67,7 +67,7 @@ class SigninController extends Controller
         $mensaUser->mensa()->associate($mensa);
 
         // If the user is a service user, we want to block it.
-        if(Auth::check() && Auth::user()->service_user && $lidnummer == null){
+        if(Auth::check() && Auth::user()->service_user && $userId == null){
             return redirect(route('home'))->with('error', 'Je kan jezelf niet inschrijven!');
         }
 
@@ -78,17 +78,17 @@ class SigninController extends Controller
 
         $user = Auth::user();
 
-        // If the user is a mensa admin, we allow him to sign someone else in with his lidnummer
-        if($lidnummer != null && Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)){
+        // If the user is a mensa admin, we allow him to sign someone else in by Entra object ID
+        if($userId != null && Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)){
             try {
                 $azureAppInfo = new AzureAppInfo;
-                $user = $azureAppInfo->getAzureUserBy('description', $lidnummer);
+                $user = $azureAppInfo->getAzureUserBy('id', $userId);
 
                 if ($user === null) {
                     return redirect(route('home'))->with('error', 'Persoon niet gevonden!');
                 }
 
-                $request->session()->flash('extra_lidnummer', $lidnummer);
+                $request->session()->flash('extra_user_id', $user->id);
             } catch(ModelNotFoundException $e){
                 return redirect(route('home'))->with('error', 'Persoon niet gevonden!');
             }
@@ -107,7 +107,6 @@ class SigninController extends Controller
 
         // If the signin is new we can fill in some default values like allergies and such
         if($user != null){
-            $mensaUser->lidnummer = $user->lidnummer;
             $mensaUser->vegetarian = $user->vegetarian;
             $mensaUser->allergies = $user->allergies;
             $mensaUser->extra_info = $user->extra_info;
@@ -124,7 +123,7 @@ class SigninController extends Controller
 
         if($request->isMethod('post')) {
             // If we already got POST data, we want to process some stuff
-            // If we didn't provide a lidnummer but an email is provided, we want to check Azure
+            // If no Entra user was selected and an email is provided, resolve the Entra account
             if($lidnummer == null && $request->filled('email')){
                 $azureAppInfo = new AzureAppInfo;
                 $user = $azureAppInfo->getAzureUserBy('email', $request->input('email'));
@@ -139,12 +138,10 @@ class SigninController extends Controller
                 $introUser->user()->associate($user);
 
                 // Otherwise we update the mensaUser and introUser
-                $mensaUser->lidnummer = $user->lidnummer;
-                $introUser->lidnummer = $user->lidnummer;
             }
 
             // If the person is logged in and the same user as we want to sign in we confirm it
-            if(Auth::check() && Auth::user()->lidnummer == $mensaUser->lidnummer){
+            if(Auth::check() && Auth::user()->id === $mensaUser->user_id){
                 $mensaUser->confirmed = true;
                 $introUser->confirmed = true;
             }
@@ -153,7 +150,7 @@ class SigninController extends Controller
             /* @var $possibleDuplicate MensaUser */
             $possibleDuplicate = $mensa->users()
                 ->withTrashed()
-                ->where('lidnummer', $mensaUser->lidnummer)
+                ->where('user_id', $mensaUser->user_id)
                 ->where('is_intro', '0')->first();
 
             if ($possibleDuplicate != null) {
@@ -183,7 +180,7 @@ class SigninController extends Controller
         try {
             $mensa = Mensa::findOrFail($mensaId);
             $mensaUser = $mensa->users()->where('id', $mensaUserId)->firstOrFail();
-            $request->session()->flash('extra_lidnummer', $mensaUser->user->lidnummer);
+            $request->session()->flash('extra_user_id', $mensaUser->user_id);
         } catch (ModelNotFoundException $e) {
             return redirect(route('home'))->with('error', 'Inschrijving niet gevonden!');
         }
@@ -203,7 +200,7 @@ class SigninController extends Controller
         }
 
         $canManageOthers = $user && ($user->mensa_admin || $user->service_user);
-        $isOwnRegistration = $user && $user->lidnummer === $mensaUser->user->lidnummer;
+        $isOwnRegistration = $user && $user->id === $mensaUser->user_id;
 
         if (!$canManageOthers && !$isOwnRegistration) {
             return redirect(route('home'))->with('error', 'Je mag deze inschrijving niet wijzigen!');
@@ -239,7 +236,7 @@ class SigninController extends Controller
 
         // First we validate the request for the user itself
         $emailRequired = !Auth::check() ||
-            ($mensaUser->user->email === null && Auth::user()->lidnummer === $mensaUser->lidnummer);
+            ($mensaUser->user->email === null && Auth::user()->id === $mensaUser->user_id);
 
         $request->validate([
             'email' => ($emailRequired ? 'required' : 'nullable') . '|email',
@@ -384,7 +381,7 @@ class SigninController extends Controller
         try {
             $mensa = Mensa::findOrFail($request->input('id'));
             $mensaUser = $mensa->users()
-                ->where('lidnummer', Auth::user()->lidnummer)
+                ->where('user_id', Auth::id())
                 ->where('is_intro', false)
                 ->firstOrFail();
         } catch(ModelNotFoundException $e){
