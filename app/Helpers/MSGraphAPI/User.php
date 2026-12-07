@@ -11,10 +11,8 @@ class User {
     public $displayName;
     public $surname;
     public $givenName;
-    public $description;
     public $userPrincipalName;
     public $email;
-    public $onPremisesSamAccountName;
     public $isAdmin;
     public $isUser;
 
