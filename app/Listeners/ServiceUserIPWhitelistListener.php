@@ -27,7 +27,7 @@ class ServiceUserIPWhitelistListener
     {
         // If the user is a service user, and isn't in the list of whitelisted IPs,
         // then we just want to immediately log out
-        if($event->user->service_user && !in_array(Request::ip(), config('mensa.service_users.whitelisted_ips'))){
+        if($event->user->service_user && !in_array(Request::ip(), config('mensa.service_users.whitelisted_ips', []), true)){
             Auth::logout();
         }
     }

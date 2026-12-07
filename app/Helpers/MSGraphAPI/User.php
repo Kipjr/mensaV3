@@ -26,35 +26,43 @@ class User {
 
     }
 
-    public function getUserInfo($token) {
-        if ($token) {
-            $extension_app_id = Str::remove('-', config('services.azure.extension_app_id'));
-            $employeeNumberProperty = 'extension_' . $extension_app_id . '_employeeNumber';
-            $descriptionProperty = 'extension_' . $extension_app_id . '_description';
-            $mailProperty = 'extension_' . $extension_app_id . '_mail';            
-            
-            $graph = new Graph();
-            $graph->setApiVersion("beta");
-            $graph->setAccessToken($token);
-
-            $endpoint = '/me';
-            $url = $endpoint . '?$count=true&$orderBy=displayName&$select=id,displayName,surname,givenName,userPrincipalName,mail,onPremisesSamAccountName,employeeId,' . $descriptionProperty . ',' . $employeeNumberProperty  . ',' . $mailProperty ;
-
-            $request = $graph->createRequest("GET", $url)
-                ->addHeaders(["ConsistencyLevel"=> "eventual"])
-                ->execute();
-            $content = $request->getBody();
-
-            $this->id = $content['id'];
-            $this->displayName = $content['displayName'];
-            $this->surname = $content['surname'];
-            $this->givenName = $content['givenName'];
-            $this->userPrincipalName = $content['userPrincipalName'];
-            $this->description = Arr::has($content,$descriptionProperty) ? Arr::join( $content[$descriptionProperty] , ',' ) : null;
-            $this->email = $content[$mailProperty];
-            $this->onPremisesSamAccountName = $content['onPremisesSamAccountName'];
-            $this->employeeId = $content['employeeId'];
-            $this->employeeNumber = $content[$employeeNumberProperty];
+    public function getUserInfo($token)
+    {
+        if (!$token) {
+            return;
         }
+
+        $extensionAppId = Str::remove('-', config('services.azure.extension_app_id'));
+        $employeeNumberProperty = 'extension_' . $extensionAppId . '_employeeNumber';
+        $descriptionProperty = 'extension_' . $extensionAppId . '_description';
+        $mailProperty = 'extension_' . $extensionAppId . '_mail';
+
+        $graph = new Graph();
+        $graph->setApiVersion('beta');
+        $graph->setAccessToken($token);
+
+        $endpoint = '/me';
+        $url = $endpoint . '?$count=true&$orderBy=displayName&$select=id,displayName,surname,givenName,userPrincipalName,mail,onPremisesSamAccountName,employeeId,' .
+            $descriptionProperty . ',' . $employeeNumberProperty . ',' . $mailProperty;
+
+        $request = $graph->createRequest('GET', $url)
+            ->addHeaders(['ConsistencyLevel' => 'eventual'])
+            ->execute();
+        $content = $request->getBody();
+
+        $this->id = $content['id'] ?? null;
+        $this->displayName = $content['displayName'] ?? null;
+        $this->surname = $content['surname'] ?? null;
+        $this->givenName = $content['givenName'] ?? null;
+        $this->userPrincipalName = $content['userPrincipalName'] ?? null;
+
+        $description = $content[$descriptionProperty] ?? null;
+        $this->description = is_array($description) ? Arr::join($description, ',') : $description;
+
+        $this->email = $content[$mailProperty] ?? $content['mail'] ?? null;
+        $this->onPremisesSamAccountName = $content['onPremisesSamAccountName'] ?? null;
+        $this->employeeId = $content['employeeId'] ?? null;
+        $this->employeeNumber = $content[$employeeNumberProperty] ?? null;
     }
+
 }
