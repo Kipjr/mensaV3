@@ -34,7 +34,7 @@
             </form>
             <form method="POST" action="" class="pull-left">
                 {{ csrf_field() }}
-                <input type="hidden" name="lidnummer" value="@{{ search.submitUserId }}" />
+                <input type="hidden" name="user_id" value="@{{ search.submitUserId }}" />
                 <input type="hidden" name="bulk" value="true" />
                 &nbsp;&nbsp;&nbsp;
                 <input type="submit" class="btn btn-primary" value="Schrijf (meerdere) intros voor @{{ search.submitName }} in" disabled="disabled" />
@@ -46,7 +46,7 @@
             .controller('UserSearch', function($scope, $http) {
                 var search = this;
                 search.name = '';
-                search.submitLidnummer = '';
+                search.submitUserId = '';
                 search.submitName = '';
                 search.users = [];
                 search.hasFocus = false;
