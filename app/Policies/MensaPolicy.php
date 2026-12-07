@@ -25,7 +25,7 @@ class MensaPolicy
 
         return $user->mensa_admin ||
             $isAllowedServiceUser ||
-            $mensa->users->where('cooks', '1')->where('lidnummer', $user->lidnummer)->count() > 0;
+            $mensa->users->where('cooks', '1')->where('user_id', $user->id)->count() > 0;
     }
 
     /**
