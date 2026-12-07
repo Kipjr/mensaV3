@@ -22,7 +22,7 @@ class MensaPolicyTest extends TestCase
         $user = new User();
         $user->service_user = true;
         $user->mensa_admin = false;
-        $user->lidnummer = 'bar_soos';
+        $user->service_key = 'bar_soos';
 
         $mensa = new Mensa();
         $mensa->setRelation('users', collect());
