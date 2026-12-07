@@ -19,7 +19,13 @@ class MensaPolicy
      */
     public function softEdit(User $user, Mensa $mensa)
     {
-        return $user->mensa_admin || $user->service_user || $mensa->users->where('cooks', '1')->where('lidnummer', $user->lidnummer)->count() > 0;
+        $allowedServiceIps = array_filter(config('mensa.service_users.whitelisted_ips', []));
+        $isAllowedServiceUser = $user->service_user &&
+            in_array(request()->ip(), $allowedServiceIps, true);
+
+        return $user->mensa_admin ||
+            $isAllowedServiceUser ||
+            $mensa->users->where('cooks', '1')->where('lidnummer', $user->lidnummer)->count() > 0;
     }
 
     /**
