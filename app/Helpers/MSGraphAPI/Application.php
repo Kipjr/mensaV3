@@ -14,7 +14,7 @@ class Application {
     public function __construct() {
         $extension_app_id = Str::remove('-', config('services.azure.extension_app_id'));
         $this->mailProperty = 'extension_' . $extension_app_id . '_mail';
-        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,businessPhones,onPremisesSamAccountName,' . $this->mailProperty;
+        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,' . $this->mailProperty;
     }
 
     public function getToken() {
@@ -400,8 +400,6 @@ class Application {
         $cleanObj->givenName = $userObj->getGivenName();
         $cleanObj->userPrincipalName = $userObj->getUserPrincipalName();
         $cleanObj->email = $properties[$this->mailProperty] ?? $userObj->getMail();
-        $cleanObj->phonenumber = $userObj->getBusinessPhones()[0] ?? null;
-        $cleanObj->onPremisesSamAccountName = $userObj->getOnPremisesSamAccountName();
 
         return $key !== null ? ($cleanObj->$key ?? null) : $cleanObj;
     }
