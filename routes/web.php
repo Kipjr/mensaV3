@@ -50,7 +50,7 @@ Route::prefix('mensa')->group(function() {
     // Mensa administration
     Route::post('{mensaId}/togglepaid', [MensaAdminController::class, 'togglePaid'])->name('mensa.togglepaid');
     Route::match(['get', 'post'], '{mensaId}/signin/new', [MensaAdminController::class, 'newSignin'])->name('mensa.newsignin');
-    Route::match(['get', 'post'], '{mensaId}/signin/{lidnummer}/bulk', [MensaAdminController::class, 'bulkSignin'])->name('mensa.newsignin.bulk');
+    Route::match(['get', 'post'], '{mensaId}/signin/{userId}/bulk', [MensaAdminController::class, 'bulkSignin'])->name('mensa.newsignin.bulk');
     Route::match(['get', 'post'], '{mensaId}/signin/{userId}/edit', [SigninController::class, 'editSignin'])->name('mensa.editsignin');
     Route::match(['get', 'post'], '{mensaId}/signin/{userId}/delete', [MensaAdminController::class, 'removeSignin'])->name('mensa.removesignin');
     Route::match(['get', 'post'], '{mensaId}/printstate/preview', [MensaAdminController::class, 'printStatePreview'])->name('mensa.printstate.preview');
@@ -63,7 +63,7 @@ Route::prefix('mensa')->group(function() {
 
     // Sign in and sign out
     Route::post('search', [MensaAdminController::class, 'requestUserLookup'])->name('mensa.searchusers');
-    Route::match(['get', 'post'], '{mensaId}/signin/{lidnummer?}', [SigninController::class, 'newSignin'])->middleware('throttle:10,1')->name('signin');
+    Route::match(['get', 'post'], '{mensaId}/signin/{userId?}', [SigninController::class, 'newSignin'])->middleware('throttle:10,1')->name('signin');
     Route::post('{mensaId}/signout', [SigninController::class, 'signout'])->name('signout');
 });
 
