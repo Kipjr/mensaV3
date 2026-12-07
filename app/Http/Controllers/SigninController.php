@@ -124,7 +124,7 @@ class SigninController extends Controller
         if($request->isMethod('post')) {
             // If we already got POST data, we want to process some stuff
             // If no Entra user was selected and an email is provided, resolve the Entra account
-            if($lidnummer == null && $request->filled('email')){
+            if($userId == null && $request->filled('email')){
                 $azureAppInfo = new AzureAppInfo;
                 $user = $azureAppInfo->getAzureUserBy('email', $request->input('email'));
                 // We check if the user can be found in Azure, and if not, we return back to the form with an error message
@@ -318,7 +318,7 @@ class SigninController extends Controller
         }
 
         if ($isNewRegistration) {
-            if (Auth::check() && $mensaUser->lidnummer === Auth::user()->lidnummer) {
+            if (Auth::check() && $mensaUser->user_id === Auth::id()) {
                 $request->session()->flash('info', 'Je hebt jezelf succesvol ingeschreven!');
             } elseif (!$mensaUser->confirmed) {
                 $request->session()->flash(
