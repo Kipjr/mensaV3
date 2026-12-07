@@ -143,7 +143,9 @@ class SigninController extends Controller
             // If the person is logged in and the same user as we want to sign in we confirm it
             if(Auth::check() && Auth::user()->id === $mensaUser->user_id){
                 $mensaUser->confirmed = true;
-                $introUser->confirmed = true;
+                if ($introUser) {
+                    $introUser->confirmed = true;
+                }
             }
 
             // Then we check if we haven't found a previous signin of the user
