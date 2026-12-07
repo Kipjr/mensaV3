@@ -20,7 +20,7 @@ class Mensa extends Model
     {
         if($order) {
             return $this->hasMany('App\Models\MensaUser')
-                ->select('mensa_users.*', 'users.name as name', 'users.phonenumber as phonenumber')
+                ->select('mensa_users.*', 'users.name as name')
                 ->join('users', 'users.id', '=', 'mensa_users.user_id')
                 ->orderBy('cooks', 'DESC')
                 ->orderBy('dishwasher', 'DESC')
