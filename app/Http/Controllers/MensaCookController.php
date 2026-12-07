@@ -107,7 +107,7 @@ class MensaCookController extends Controller
         }
 
         $rules = [
-            'max_users' => 'required|integer|between:1,999',
+            'max_users' => 'required|integer|between:1,999|min:' . $mensa->users()->count(),
             'price.0.price' => 'required|numeric|between:0,99',
         ];
 
