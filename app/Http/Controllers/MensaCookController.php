@@ -45,8 +45,8 @@ class MensaCookController extends Controller
 
         $unconfirmedUsers = $mensa->users()->onlyTrashed()->distinct()
             ->where('confirmed', '0')
-            ->whereNotIn('lidnummer', $mensa->users()->get(['lidnummer'])->map(function($el){ return $el->lidnummer; }))
-            ->get(['lidnummer', 'mensa_id']);
+            ->whereNotIn('user_id', $mensa->users()->get(['user_id'])->pluck('user_id'))
+            ->get(['user_id', 'mensa_id']);
 
 
         $staffIds = $mensa->staff()->map(function($item){
