@@ -46,6 +46,29 @@ class IsOperatorTest extends TestCase
         $this->assertSame('allowed', $response->getContent());
     }
 
+    public function test_service_user_is_denied_from_a_non_whitelisted_ip(): void
+    {
+        config()->set('mensa.service_users.whitelisted_ips', ['203.0.113.10']);
+
+        Auth::shouldReceive('user')->once()->andReturn((object) [
+            'mensa_admin' => false,
+            'service_user' => true,
+        ]);
+        Auth::shouldReceive('logout')->once();
+
+        $request = Request::create('/', 'GET', [], [], [], [
+            'REMOTE_ADDR' => '203.0.113.11',
+        ]);
+        $request->setLaravelSession(app('session')->driver());
+
+        $this->expectException(HttpException::class);
+
+        (new IsOperator())->handle(
+            $request,
+            fn () => response('should not be reached')
+        );
+    }
+
     public function test_regular_user_is_denied(): void
     {
         Auth::shouldReceive('user')->once()->andReturn((object) [
