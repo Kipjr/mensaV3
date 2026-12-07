@@ -4,7 +4,6 @@ namespace App\Helpers\MSGraphAPI;
 
 use GuzzleHttp;
 use Illuminate\Support\Str;
-use Illuminate\Support\Arr;
 
 class Application {
 
@@ -62,7 +61,7 @@ class Application {
                 if (!is_string($searchValue) || !\Illuminate\Support\Str::isUuid($searchValue)) {
                     return collect();
                 }
-                $search = "&$filter=id eq '" . $searchValue . "'";
+                $search = '&$filter=id eq \'" . $searchValue . "'";
                 break;
             case 'email':
                 if (!$this->mailProperty) {
