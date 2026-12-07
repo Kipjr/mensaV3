@@ -133,6 +133,12 @@ class LoginController extends Controller
 
             $user = User::where('lidnummer', $serviceUser['lidnummer'])->first();
 
+            // Never convert an existing Entra user into a service account
+            // merely because a configured service identifier collides.
+            if ($user && !$user->service_user) {
+                abort(403);
+            }
+
             if (!$user) {
                 $user = new User();
                 $user->lidnummer = $serviceUser['lidnummer'];

@@ -339,7 +339,7 @@ class Application {
             ->execute();
             $appRoles = $response->getProperties()['appRoles'] ?? [];
             $enabledAppRoles = array_filter($appRoles, function ($role) {
-                return $role['isEnabled'] === true;
+                return ($role['isEnabled'] ?? false) === true;
             });
             return $enabledAppRoles;
         }
