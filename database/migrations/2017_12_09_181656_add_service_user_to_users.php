@@ -6,27 +6,19 @@ use Illuminate\Database\Migrations\Migration;
 
 class AddServiceUserToUsers extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up()
     {
         Schema::table('users', function (Blueprint $table) {
             $table->boolean('service_user')->default(false);
+            $table->string('service_key')->nullable()->unique();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
     public function down()
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('service_user');
+            $table->dropUnique(['service_key']);
+            $table->dropColumn(['service_key', 'service_user']);
         });
     }
 }
