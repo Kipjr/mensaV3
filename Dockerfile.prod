@@ -1,6 +1,7 @@
-FROM composer:latest AS build
-COPY . /app/
-RUN composer install --prefer-dist --no-dev --optimize-autoloader --no-interaction --ignore-platform-req=ext-ldap
+FROM composer:2 AS build
+WORKDIR /app
+COPY . .
+RUN composer install --prefer-dist --no-dev --optimize-autoloader --no-interaction --no-progress --ignore-platform-req=ext-ldap
 
 FROM php:${PHP_VERSION:-8.5}-apache AS production
 
@@ -8,29 +9,35 @@ ENV APP_ENV=production
 ENV APP_DEBUG=false
 
 RUN apt-get update && \
-    apt-get install -y \ 
-    libldap2-dev \ 
-    libldb-dev && \
+    apt-get install -y --no-install-recommends \
+        libldap2-dev \
+        libldb-dev && \
     ln -s /usr/lib/x86_64-linux-gnu/libldap.so /usr/lib/libldap.so && \
-    ln -s /usr/lib/x86_64-linux-gnu/liblber.so /usr/lib/liblber.so
+    ln -s /usr/lib/x86_64-linux-gnu/liblber.so /usr/lib/liblber.so && \
+    docker-php-ext-install pdo pdo_mysql ldap && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
-RUN docker-php-ext-install pdo pdo_mysql ldap
 COPY docker/php/conf.d/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
-
 COPY --from=build /app /var/www/html
 COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
 
 VOLUME ["/var/www/html/conf.d"]
 
-RUN mkdir /var/www/html/conf.d && \
+RUN mkdir -p /var/www/html/conf.d && \
     cp /var/www/html/.env.example /var/www/html/conf.d/.env && \
     ln -s /var/www/html/conf.d/.env /var/www/html/.env && \
-    chmod 777 -R /var/www/html/storage/ && \
-    chown -R www-data:www-data /var/www/ && \
+    chown -R www-data:www-data \
+        /var/www/html/storage \
+        /var/www/html/bootstrap/cache \
+        /var/www/html/conf.d && \
+    chmod -R ug+rwX \
+        /var/www/html/storage \
+        /var/www/html/bootstrap/cache \
+        /var/www/html/conf.d && \
     a2enmod rewrite
 
-
-CMD if [ $(cat /var/www/html/conf.d/.env | grep -Po '(?<=APP_KEY=).*' | wc -c) -eq 0 ]; then \
+CMD if [ -z "$(grep -Po '(?<=APP_KEY=).*' /var/www/html/conf.d/.env)" ]; then \
         php artisan key:generate; \
     fi && \
     php artisan config:cache && \
