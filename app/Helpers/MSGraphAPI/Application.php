@@ -9,17 +9,13 @@ use Illuminate\Support\Arr;
 class Application {
 
     protected $accessToken;
-    public $employeeNumberProperty;
-    public $descriptionProperty;
     public $mailProperty;
     private $allUserProperties;
 
     public function __construct() {
         $extension_app_id = Str::remove('-', config('services.azure.extension_app_id'));
-        $this->employeeNumberProperty = 'extension_' . $extension_app_id . '_employeeNumber';
-        $this->descriptionProperty = 'extension_' . $extension_app_id . '_description';
         $this->mailProperty = 'extension_' . $extension_app_id . '_mail';
-        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,businessPhones,onPremisesSamAccountName,employeeId,' . $this->descriptionProperty . ',' . $this->employeeNumberProperty  . ',' . $this->mailProperty;
+        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,businessPhones,onPremisesSamAccountName,' . $this->mailProperty;
     }
 
     public function getToken() {
@@ -43,7 +39,7 @@ class Application {
 
     public function getUsers($topN = null, $searchProperty = null, $searchValue = null, $checkAdmin = false)
     {
-        if (in_array($searchProperty, ['employeeNumber', 'description', 'email'], true) &&
+        if (in_array($searchProperty, ['id', 'email'], true) &&
             ($searchValue === null || trim((string) $searchValue) === '')) {
             return collect();
         }
@@ -62,23 +58,11 @@ class Application {
         $search = '';
 
         switch ($searchProperty) {
-            case 'employeeNumber':
-                if (!$this->employeeNumberProperty) {
+            case 'id':
+                if (!is_string($searchValue) || !\Illuminate\Support\Str::isUuid($searchValue)) {
                     return collect();
                 }
-                $searchProperty = $this->employeeNumberProperty;
-                $search = $searchProperty && $searchValue !== null
-                    ? '&$filter=' . $searchProperty . " eq '" . rawurlencode(str_replace("'", "''", (string) $searchValue)) . "'"
-                    : '';
-                break;
-            case 'description':
-                if (!$this->descriptionProperty) {
-                    return collect();
-                }
-                $searchProperty = $this->descriptionProperty;
-                $search = $searchProperty && $searchValue !== null
-                    ? '&$filter=' . $searchProperty . " eq '" . rawurlencode(str_replace("'", "''", (string) $searchValue)) . "'"
-                    : '';
+                $search = "&$filter=id eq '" . $searchValue . "'";
                 break;
             case 'email':
                 if (!$this->mailProperty) {
@@ -160,25 +144,19 @@ class Application {
         }
 
         return $this->getUsers(50, 'displayName', $name, false)
-            ->filter(fn ($user) => !empty($user->lidnummer))
-            ->map(function ($user) {
-                return [
-                    'name' => $user->name,
-                    'lidnummer' => $user->lidnummer,
-                ];
-            })
+            ->filter(fn ($user) => !empty($user->id) && !empty($user->name))
+            ->map(fn ($user) => ['id' => $user->id, 'name' => $user->name])
             ->values();
     }
 
     public function saveAzureUser($user)
     {
-        if (empty($user->id) || empty($user->lidnummer) || empty($user->name)) {
+        if (empty($user->id) || empty($user->name)) {
             return null;
         }
 
         $dbUser = \App\Models\User::firstOrNew(['id' => $user->id]);
 
-        $dbUser->lidnummer = $user->lidnummer;
         $dbUser->name = $user->name;
         $dbUser->email = $user->email;
 
@@ -415,7 +393,6 @@ class Application {
     function cleanUserObject($userObj, $key = null)
     {
         $properties = $userObj->getProperties();
-        $description = $properties[$this->descriptionProperty] ?? null;
 
         $cleanObj = new \stdClass();
         $cleanObj->id = $userObj->getId();
@@ -426,9 +403,6 @@ class Application {
         $cleanObj->email = $properties[$this->mailProperty] ?? $userObj->getMail();
         $cleanObj->phonenumber = $userObj->getBusinessPhones()[0] ?? null;
         $cleanObj->onPremisesSamAccountName = $userObj->getOnPremisesSamAccountName();
-        $cleanObj->employeeId = $userObj->getEmployeeId();
-        $cleanObj->description = is_array($description) ? ($description[0] ?? null) : $description;
-        $cleanObj->lidnummer = $properties[$this->employeeNumberProperty] ?? null;
 
         return $key !== null ? ($cleanObj->$key ?? null) : $cleanObj;
     }
