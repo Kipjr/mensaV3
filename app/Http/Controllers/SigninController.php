@@ -209,7 +209,11 @@ class SigninController extends Controller
             return redirect(route('home'))->with('error', 'Je mag deze inschrijving niet wijzigen!');
         }
 
-        return $this->handleSignin($request, $mensaUser, $mensaUser->intros()->first());
+        return $this->handleSignin(
+            $request,
+            $mensaUser,
+            $mensaUser->is_intro ? null : $mensaUser->intros()->first()
+        );
     }
 
 
