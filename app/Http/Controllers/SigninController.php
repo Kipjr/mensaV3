@@ -15,7 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Input;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class SigninController extends Controller
@@ -29,10 +29,26 @@ class SigninController extends Controller
             return redirect(route('home'))->with('error', 'Inschrijving niet gevonden!');
         }
 
-        return $this->handleSignin($request, $mensaUser, $mensaUser->intros()->first());
+        // An introduction is an attendee in its own right. Do not treat
+        // the other introductions for the same member as a nested intro.
+        $introUser = $mensaUser->is_intro ? null : $mensaUser->intros()->first();
+
+        return $this->handleSignin($request, $mensaUser, $introUser);
     }
 
     public function newSignin(Request $request, $mensaId, $lidnummer = null){
+        if (Auth::check() && Auth::user()->service_user) {
+            $allowedIps = array_filter(config('mensa.service_users.whitelisted_ips', []));
+
+            if (!in_array($request->ip(), $allowedIps, true)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                abort(403);
+            }
+        }
+
         try {
             $mensa = Mensa::findOrFail($mensaId);
         } catch(ModelNotFoundException $e){
@@ -63,10 +79,15 @@ class SigninController extends Controller
         $user = Auth::user();
 
         // If the user is a mensa admin, we allow him to sign someone else in with his lidnummer
-        if($lidnummer != null && Auth::check() && Auth::user()->mensa_admin){
+        if($lidnummer != null && Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)){
             try {
                 $azureAppInfo = new AzureAppInfo;
                 $user = $azureAppInfo->getAzureUserBy('description', $lidnummer);
+
+                if ($user === null) {
+                    return redirect(route('home'))->with('error', 'Persoon niet gevonden!');
+                }
+
                 $request->session()->flash('extra_lidnummer', $lidnummer);
             } catch(ModelNotFoundException $e){
                 return redirect(route('home'))->with('error', 'Persoon niet gevonden!');
@@ -75,7 +96,12 @@ class SigninController extends Controller
             $mensaUser->confirmed = true;
             $mensaUser->allergies = $user->allergies;
             $mensaUser->extra_info = $user->extra_info;
+        } elseif (Auth::check() && !Auth::user()->service_user) {
+            // The UUID user_id foreign key must reference the authenticated user.
+            $user = Auth::user();
+            $mensaUser->user()->associate($user);
         } else {
+            // Anonymous sign-ins must resolve an Entra user by email before saving.
             $mensaUser->user()->associate(new User());
         }
 
@@ -93,10 +119,13 @@ class SigninController extends Controller
         $introUser->is_intro = true;
 
 
+        $restoreMain = false;
+        $restoreIntro = false;
+
         if($request->isMethod('post')) {
             // If we already got POST data, we want to process some stuff
             // If we didn't provide a lidnummer but an email is provided, we want to check Azure
-            if($lidnummer == null && $request->has('email')){
+            if($lidnummer == null && $request->filled('email')){
                 $azureAppInfo = new AzureAppInfo;
                 $user = $azureAppInfo->getAzureUserBy('email', $request->input('email'));
                 // We check if the user can be found in Azure, and if not, we return back to the form with an error message
@@ -123,58 +152,60 @@ class SigninController extends Controller
             // Then we check if we haven't found a previous signin of the user
             /* @var $possibleDuplicate MensaUser */
             $possibleDuplicate = $mensa->users()
+                ->withTrashed()
                 ->where('lidnummer', $mensaUser->lidnummer)
                 ->where('is_intro', '0')->first();
 
             if ($possibleDuplicate != null) {
                 $mensaUser = $possibleDuplicate;
                 $mensaUser->setCreatedAt(Carbon::now());
-                $mensaUser->restore();
+                $restoreMain = $possibleDuplicate->trashed();
 
-                // Check if we already had an intro
-                if ($possibleDuplicate->intros()->count() > 0) {
-                    $introUser = $possibleDuplicate->intros()->first();
+                // Reuse a previous intro when one exists. Restoration is deferred
+                // until the capacity check and writes run in one transaction.
+                $possibleIntro = $possibleDuplicate->intros()->withTrashed()->first();
+                if ($possibleIntro !== null) {
+                    $introUser = $possibleIntro;
+                    $restoreIntro = $request->has('intro') && $possibleIntro->trashed();
                 }
 
                 $request->session()->flash('warning', 'We hebben een oude inschrijving voor deze mensa van je gevonden, deze hebben we geupdatet!');
-            } // We want to be sure that we aren't going over the maximum amount of signins
-            else {
-                $addedUsers = ($mensaUser->id == null ? 1 : 0) + (($request->has('intro') && $introUser->id == null) ? 1 : 0);
-                // If the amount of users we currently have, plus the new users we are about to add
-                // exceed the max users of a mensa, we want to cancel
-                if ($mensa->users()->count() + $addedUsers > $mensa->max_users) {
-                    Input::flash();
-                    $request->session()->flash('error', 'Deze mensa zit vol!');
-                    return view('signin', compact('mensaUser', 'introUser'));
-                } else {
-                    if(Auth::check() && $mensaUser->lidnummer == Auth::user()->lidnummer){
-                        $request->session()->flash('info', 'Je hebt jezelf succesvol ingeschreven!');
-                    } elseif(!$mensaUser->confirmed){
-                        $request->session()->flash('info',
-                            'We hebben voor verificatie een bevestigingsmailtje gestuurd naar het opgegeven emailadres. '.
-                            'Zorg dat je deze binnen 15 minuten bevestigt!');
-                    } else {
-                        $request->session()->flash('info', 'Persoon succesvol ingeschreven! We hebben een bevestigingsmailtje gestuurd naar het opgegeven emailadres.');
-                    }
-                }
             }
         }
 
 
-        return $this->handleSignin($request, $mensaUser, $introUser);
+        return $this->handleSignin($request, $mensaUser, $introUser, $restoreMain, $restoreIntro);
     }
 
 
-    public function editSignin(Request $request, $mensaId, $mensaUserId){
+    public function editSignin(Request $request, $mensaId, $mensaUserId)
+    {
         try {
             $mensa = Mensa::findOrFail($mensaId);
             $mensaUser = $mensa->users()->where('id', $mensaUserId)->firstOrFail();
             $request->session()->flash('extra_lidnummer', $mensaUser->user->lidnummer);
-        } catch(ModelNotFoundException $e){
+        } catch (ModelNotFoundException $e) {
             return redirect(route('home'))->with('error', 'Inschrijving niet gevonden!');
         }
 
-        if(!Auth::check() || (Auth::user()->lidnummer != $mensaUser->user->lidnummer && !Auth::user()->mensa_admin)){
+        $user = Auth::user();
+
+        if ($user && $user->service_user) {
+            $allowedIps = array_filter(config('mensa.service_users.whitelisted_ips', []));
+
+            if (!in_array($request->ip(), $allowedIps, true)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                abort(403);
+            }
+        }
+
+        $canManageOthers = $user && ($user->mensa_admin || $user->service_user);
+        $isOwnRegistration = $user && $user->lidnummer === $mensaUser->user->lidnummer;
+
+        if (!$canManageOthers && !$isOwnRegistration) {
             return redirect(route('home'))->with('error', 'Je mag deze inschrijving niet wijzigen!');
         }
 
@@ -185,11 +216,11 @@ class SigninController extends Controller
     /* @var $mensa Mensa */
     /* @var $mensaUser MensaUser */
     /* @var $introUser MensaUser */
-    private function handleSignin(Request $request, $mensaUser, $introUser = null){
+    private function handleSignin(Request $request, $mensaUser, $introUser = null, $restoreMain = false, $restoreIntro = false){
         $mensa = $mensaUser->mensa;
         // We check if the Mensa isn't closed yet
-        if($mensa->closed || $mensa->isClosed() && !(Auth::check() && Auth::user()->mensa_admin)){
-            $route = (Auth::check() && Auth::user()->mensa_admin) ?
+        if($mensa->closed || $mensa->isClosed() && !(Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user))){
+            $route = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) ?
                 route('mensa.signins', ['mensaId' => $mensa->id]) :
                 route('home');
             return redirect($route)->with('error', 'Deze mensa is al gesloten!');
@@ -203,71 +234,112 @@ class SigninController extends Controller
         // Since we know it is not a GET method now, we continue and sign the person in.
 
         // First we validate the request for the user itself
+        $emailRequired = !Auth::check() ||
+            ($mensaUser->user->email === null && Auth::user()->lidnummer === $mensaUser->lidnummer);
+
         $request->validate([
-            'email' => 'email',
-            'allergies' => 'max:191',
-            'extrainfo' => 'max:191',
-            'extra.*' => 'exists:mensa_extra_options,id',
+            'email' => ($emailRequired ? 'required' : 'nullable') . '|email',
+            'allergies' => 'nullable|string|max:191',
+            'extrainfo' => 'nullable|string|max:191',
+            'extra' => 'sometimes|array',
+            'extra.*' => 'integer|exists:mensa_extra_options,id',
         ]);
 
         // And if we have an intro validate those as well
         if($request->has('intro')){
             $request->validate([
-                'intro_allergies' => 'max:191',
-                'intro_extrainfo' => 'max:191',
-                'intro_extra.*' => 'exists:mensa_extra_options,id',
+                'intro_allergies' => 'nullable|string|max:191',
+                'intro_extrainfo' => 'nullable|string|max:191',
+                'intro_extra' => 'sometimes|array',
+                'intro_extra.*' => 'integer|exists:mensa_extra_options,id',
             ]);
         }
 
 
-        // We need to update late, because we might retrieve a new mensaUser when we find a duplicate
-        $mensaUser->cooks = (Auth::check() && Auth::user()->mensa_admin) && ((bool)$request->has('cooks'));
-        $mensaUser->dishwasher = (bool)$request->has('dishwasher');
-        $mensaUser->vegetarian = (bool)$request->has('vegetarian');
+        // We need to update late, because we might retrieve a new mensaUser when we find a duplicate.
+        $mensaUser->cooks = (Auth::check() && Auth::user()->mensa_admin) && ((bool) $request->has('cooks'));
+        $mensaUser->dishwasher = (bool) $request->has('dishwasher');
+        $mensaUser->vegetarian = (bool) $request->has('vegetarian');
         $mensaUser->allergies = $request->input('allergies');
         $mensaUser->extra_info = $request->input('extrainfo');
 
-        // Log the signin
-        if($mensaUser->id == null){
-            $this->log($mensa,
-                $mensaUser->user->name.
-                ($mensaUser->confirmed?' is ingeschreven.':' heeft gereserveerd en moet zich nog bevestigen.'));
-        } else {
-            $this->log($mensa, 'De inschrijving van '.$mensaUser->user->name.' is aangepast.');
-        }
+        $isNewRegistration = !$mensaUser->exists || $restoreMain;
 
-        // And lastly we save the user
-        $mensaUser->save();
-        // Delete all previous extra options, having to update each one of them is just too much of a hassle
-        $mensaUser->extraOptions()->detach();
-        foreach($request->all('extra') as $id){
-            try {
-                $extraOption = $mensa->extraOptions()->findOrFail($id);
-                $mensaUser->extraOptions()->attach($extraOption);
-            } catch(ModelNotFoundException $e){}
-        }
+        $capacityExceeded = DB::transaction(function () use ($mensa, $mensaUser, $introUser, $request, $restoreMain, $restoreIntro) {
+            // Lock the dinner row so concurrent registrations cannot both use
+            // the same remaining capacity.
+            $lockedMensa = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
 
-        // Here we check the intro stuff. Whoop whoop!
-        if($request->has('intro')){
-            $introUser->confirmation_code = $mensaUser->confirmation_code;
-            $introUser->dishwasher = $mensaUser->dishwasher;
-            $introUser->vegetarian = (bool)$request->has('intro_vegetarian');
-            $introUser->allergies = $request->input('intro_allergies');
-            $introUser->extra_info = $request->input('intro_extrainfo');
-
-            $introUser->save();
-            $introUser->extraOptions()->detach();
-            foreach($request->all('intro_extra') as $id){
-                try {
-                    $extraOption = $mensa->extraOptions()->findOrFail($id);
-                    $introUser->extraOptions()->attach($extraOption);
-                } catch(ModelNotFoundException $e){}
+            $addedUsers = $restoreMain || !$mensaUser->exists ? 1 : 0;
+            if ($request->has('intro') && $introUser) {
+                $addedUsers += $restoreIntro || !$introUser->exists ? 1 : 0;
             }
-        } else if(!$mensaUser->is_intro) {
-            // If the user doesn't want to have intros, we just try to delete them, if he had any
-            $mensaUser->intros()->delete();
+
+            if ($lockedMensa->users()->count() + $addedUsers > $lockedMensa->max_users) {
+                return true;
+            }
+
+            if ($restoreMain) {
+                $mensaUser->restore();
+            }
+
+            if ($request->has('intro') && $restoreIntro && $introUser) {
+                $introUser->restore();
+            }
+
+            $mensaUser->save();
+            $mensaUser->extraOptions()->sync(
+                $this->getValidExtraOptionIds($lockedMensa, $request->input('extra', []))
+            );
+
+            if ($request->has('intro') && $introUser) {
+                $introUser->confirmation_code = $mensaUser->confirmation_code;
+                $introUser->dishwasher = $mensaUser->dishwasher;
+                $introUser->vegetarian = (bool) $request->has('intro_vegetarian');
+                $introUser->allergies = $request->input('intro_allergies');
+                $introUser->extra_info = $request->input('intro_extrainfo');
+                $introUser->save();
+                $introUser->extraOptions()->sync(
+                    $this->getValidExtraOptionIds($lockedMensa, $request->input('intro_extra', []))
+                );
+            } elseif (!$mensaUser->is_intro) {
+                $mensaUser->intros()->delete();
+            }
+
+            return false;
+        });
+
+        if ($capacityExceeded) {
+            $request->flash();
+            $request->session()->flash('error', 'Deze mensa zit vol!');
+            return view('signin', compact('mensaUser', 'introUser'));
         }
 
+        if ($isNewRegistration) {
+            if (Auth::check() && $mensaUser->lidnummer === Auth::user()->lidnummer) {
+                $request->session()->flash('info', 'Je hebt jezelf succesvol ingeschreven!');
+            } elseif (!$mensaUser->confirmed) {
+                $request->session()->flash(
+                    'info',
+                    'We hebben voor verificatie een bevestigingsmailtje gestuurd naar het opgegeven emailadres. Zorg dat je deze binnen 15 minuten bevestigt!'
+                );
+            } else {
+                $request->session()->flash(
+                    'info',
+                    'Persoon succesvol ingeschreven! We hebben een bevestigingsmailtje gestuurd naar het opgegeven emailadres.'
+                );
+            }
+        }
+
+        if ($mensaUser->wasRecentlyCreated) {
+            $this->log(
+                $mensa,
+                $mensaUser->user->name .
+                ($mensaUser->confirmed ? ' is ingeschreven.' : ' heeft gereserveerd en moet zich nog bevestigen.')
+            );
+        } else {
+            $this->log($mensa, 'De inschrijving van ' . $mensaUser->user->name . ' is aangepast.');
+        }
 
         // Do the sending stuffz
         if($mensaUser->user->email != null){
@@ -278,10 +350,25 @@ class SigninController extends Controller
             }
         }
 
-        $route = (Auth::check() && Auth::user()->mensa_admin) ?
+        $route = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) ?
             route('mensa.signins', ['mensaId' => $mensa->id]) :
             route('home');
         return redirect($route);
+    }
+
+    private function getValidExtraOptionIds(Mensa $mensa, array $optionIds): array
+    {
+        $validIds = [];
+
+        foreach ($optionIds as $optionId) {
+            $extraOption = $mensa->extraOptions()->find($optionId);
+
+            if ($extraOption) {
+                $validIds[] = $extraOption->id;
+            }
+        }
+
+        return $validIds;
     }
 
     public function signout(Request $request){
@@ -291,7 +378,10 @@ class SigninController extends Controller
 
         try {
             $mensa = Mensa::findOrFail($request->input('id'));
-            $mensaUser = $mensa->users()->where('lidnummer', Auth::user()->lidnummer)->firstOrFail();
+            $mensaUser = $mensa->users()
+                ->where('lidnummer', Auth::user()->lidnummer)
+                ->where('is_intro', false)
+                ->firstOrFail();
         } catch(ModelNotFoundException $e){
             return redirect(route('home'));
         }
@@ -303,8 +393,10 @@ class SigninController extends Controller
         }
 
         // This is just a soft-delete. This is because we might need to retrieve information later.
-        $mensaUser->intros()->delete();
-        $mensaUser->delete();
+        DB::transaction(function () use ($mensaUser) {
+            $mensaUser->intros()->delete();
+            $mensaUser->delete();
+        });
 
         // Log the signout
         $this->log($mensa, Auth::user()->name.' is uitgeschreven.');

@@ -35,7 +35,7 @@ return new class extends Migration
        //    $table->uuid('user_id')->after('mensa_id');
            $table->dropForeign('logs_lidnummer_foreign');
 //           $table->foreign('user_id')->references('id')->on('users');
-           $table->foreignUuid('user_id')->constrained(); 
+           $table->foreignUuid('user_id')->nullable()->constrained(); 
 
         });
 
