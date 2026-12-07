@@ -27,8 +27,7 @@
                     </td>
                     <td>
                         @if($mUser->is_intro)Intro van @endif
-                        {{ $mUser->name }}<br />
-                        {{ $mUser->phonenumber }}
+                        {{ $mUser->name }}
                     </td>
                     <td>
                         <div class="labels">
