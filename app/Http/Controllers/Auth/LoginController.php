@@ -34,7 +34,7 @@ class LoginController extends Controller
         }
         if($request->isMethod('post')){
             if(env('APP_ENV') == 'local' && env('APP_OFFLINE')==1 ){
-                    $user = User::where('lidnummer', env('APP_DEBUG_USERNAME'))->first();
+                    $user = User::find(env('APP_DEBUG_USER_ID'));
 
                     if (!$user) {
                         abort(403);
@@ -77,7 +77,7 @@ class LoginController extends Controller
                     ->with('error', 'Your account does not have access to this application.');
             }
 
-            if (empty($azureUserInfo->id) || empty($azureUserInfo->employeeNumber) || empty($azureUserInfo->displayName)) {
+            if (empty($azureUserInfo->id) || empty($azureUserInfo->displayName)) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -89,12 +89,11 @@ class LoginController extends Controller
             User::upsert(
                 [[
                     'id' => $azureUserInfo->id,
-                    'lidnummer' => $azureUserInfo->employeeNumber,
                     'email' => $azureUserInfo->email,
                     'name' => $azureUserInfo->displayName,
                 ]],
                 ['id'],
-                ['lidnummer', 'email', 'name']
+                ['email', 'name']
             );
 
             $user = User::findOrFail($azureUserInfo->id);
@@ -131,22 +130,17 @@ class LoginController extends Controller
                 continue;
             }
 
-            $user = User::where('lidnummer', $serviceUser['lidnummer'])->first();
-
-            // Never convert an existing Entra user into a service account
-            // merely because a configured service identifier collides.
-            if ($user && !$user->service_user) {
-                abort(403);
-            }
+            $user = User::where('service_key', $serviceUser['key'])->where('service_user', true)->first();
 
             if (!$user) {
                 $user = new User();
-                $user->lidnummer = $serviceUser['lidnummer'];
+                $user->service_key = $serviceUser['key'];
             }
 
             $user->service_user = true;
             $user->mensa_admin = false;
-            $user->email = $serviceUser['lidnummer'];
+            $user->email = null;
+            $user->service_key = $serviceUser['key'];
             $user->name = $serviceUser['name'];
             $user->save();
 
