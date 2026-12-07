@@ -77,7 +77,7 @@ class LoginController extends Controller
                     ->with('error', 'Your account does not have access to this application.');
             }
 
-            if (empty($azureUserInfo->id) || empty($azureUserInfo->displayName)) {
+            if (!is_string($azureUserInfo->id) || !Str::isUuid($azureUserInfo->id) || empty($azureUserInfo->displayName)) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
