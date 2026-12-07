@@ -59,7 +59,7 @@
 
                 $scope.click = function(name, userId){
                     search.name = name;
-                    search.submitLidnummer = lidnummer;
+                    search.submitUserId = userId;
                     search.submitName = name;
                     $("input[type='submit']").attr('disabled', null);
                 };
