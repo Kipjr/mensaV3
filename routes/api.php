@@ -4,11 +4,14 @@ use App\\Http\\Controllers\\Api\\V1\\FaqController;
 use App\\Http\\Controllers\\Api\\V1\\MensaController;
 use App\\Http\\Controllers\\Api\\V1\\MensaRegistrationController;
 use App\\Http\\Controllers\\Api\\V1\\PaymentController;
+use App\\Http\\Controllers\\Api\\V1\\RegistrationController;
 use App\\Http\\Controllers\\Api\\V1\\UserController;
+use App\\Http\\Controllers\\Api\\V1\\UserSettingsController;
 use Illuminate\\Support\\Facades\\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/user', [UserController::class, 'show'])->middleware('auth:sanctum')->name('user');
+    Route::patch('/user/settings', [UserSettingsController::class, 'update'])->middleware('auth:sanctum')->name('user.settings');
 
     Route::get('/faqs', [FaqController::class, 'index'])->name('faqs.index');
     Route::middleware(['auth:sanctum', 'admin'])->group(function () {
@@ -21,6 +24,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/mensae/{mensa}', [MensaController::class, 'show'])->name('mensae.show');
         Route::get('/mensae/{mensa}/registrations', [MensaRegistrationController::class, 'index'])->name('mensae.registrations.index');
+        Route::post('/mensae/{mensa}/registrations', [RegistrationController::class, 'store'])->name('mensae.registrations.store');
+        Route::patch('/mensae/{mensa}/registrations/{registration}', [RegistrationController::class, 'update'])->name('mensae.registrations.update');
+        Route::delete('/mensae/{mensa}/registrations/{registration}', [RegistrationController::class, 'destroy'])->name('mensae.registrations.destroy');
         Route::patch('/mensae/{mensa}/registrations/{registration}/payment', [PaymentController::class, 'toggle'])->middleware('operator')->name('mensae.registrations.payment');
     });
 });

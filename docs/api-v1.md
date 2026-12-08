@@ -1,6 +1,6 @@
 # API v1
 
-The API is served by the Laravel backend at `/api/v1`. Blade pages remain server-rendered by the same backend. The API does not move database access or business rules into the browser.
+The API is served by the Laravel backend at `/api/v1`. Blade pages remain server-rendered by the same backend. Database access and business rules remain in Laravel.
 
 ## Authentication
 
@@ -15,6 +15,7 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/user` | Authenticated | Current user and application permissions |
+| PATCH | `/api/v1/user/settings` | Authenticated | Update personal food preferences |
 | GET | `/api/v1/faqs` | Public | FAQ list |
 | POST | `/api/v1/faqs` | Admin | Create FAQ |
 | PUT | `/api/v1/faqs/{faq}` | Admin | Update FAQ |
@@ -22,12 +23,31 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 | GET | `/api/v1/mensae?page=0` | Public | Two-week dinner listing |
 | GET | `/api/v1/mensae/{mensa}` | Authenticated, authorized cook/operator/admin | Dinner details |
 | GET | `/api/v1/mensae/{mensa}/registrations` | Authenticated, authorized cook/operator/admin | Dinner registrations |
+| POST | `/api/v1/mensae/{mensa}/registrations` | Authenticated user | Register self and optionally one introduction |
+| PATCH | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Update a registration |
+| DELETE | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Cancel a registration |
 | PATCH | `/api/v1/mensae/{mensa}/registrations/{registration}/payment` | Operator/admin | Toggle payment status |
 
-## Response rules
+## Registration payload
 
-Successful resource responses use a `data` property. Collection responses also include pagination context in `meta` where applicable. Validation errors use Laravel's standard JSON validation response. Resource serializers explicitly select fields; database models are not returned wholesale.
+```json
+{
+  "vegetarian": false,
+  "dishwasher": false,
+  "allergies": null,
+  "extra_info": null,
+  "extra_options": [],
+  "intro": {
+    "vegetarian": false,
+    "allergies": null,
+    "extra_info": null,
+    "extra_options": []
+  }
+}
+```
+
+The `intro` property is optional. Option IDs are checked against the selected dinner. Capacity is checked under a row lock. The API derives the user identity from Sanctum; callers cannot select an arbitrary user.
 
 ## Migration status
 
-This is the first API slice. Existing Blade routes and forms remain operational. The API currently covers current-user context, FAQ management, dinner listing/details, registration listing, and payment toggling. Registration creation/edit/cancellation, dinner administration, settings, and confirmation workflows still require API endpoints before the frontend can stop using the corresponding web routes.
+The API currently covers current-user context, personal settings, FAQ management, dinner listing/details, registration listing/create/update/cancel, and payment toggling. Dinner creation/editing, close/reopen/cancel, printing, logs, Entra user lookup and bulk introductions, plus public confirmation-link workflows still require API endpoints. Existing Blade routes remain available during this migration.
