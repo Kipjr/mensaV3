@@ -37,6 +37,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/mensae/{mensa}', [MensaController::class, 'show'])->name('mensae.show');
         Route::get('/mensae/{mensa}/registrations', [MensaRegistrationController::class, 'index'])->name('mensae.registrations.index');
         Route::post('/mensae/{mensa}/registrations', [RegistrationController::class, 'store'])->name('mensae.registrations.store');
+        Route::post('/mensae/{mensa}/registrations/invitations', [RegistrationController::class, 'inviteAttendee'])->name('mensae.registrations.invitations.store');
         Route::post('/mensae/{mensa}/registrations/attendees', [RegistrationController::class, 'storeAttendee'])->middleware('operator')->name('mensae.registrations.attendees.store');
         Route::post('/mensae/{mensa}/registrations/{registration}/introductions', [RegistrationController::class, 'storeIntroductions'])->middleware('operator')->name('mensae.registrations.introductions.store');
         Route::patch('/mensae/{mensa}/registrations/{registration}', [RegistrationController::class, 'update'])->name('mensae.registrations.update');

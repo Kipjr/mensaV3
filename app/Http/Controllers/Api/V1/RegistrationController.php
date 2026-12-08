@@ -6,6 +6,7 @@ use App\\Http\\Controllers\\Controller;
 use App\\Helpers\\MSGraphAPI\\Application as AzureAppInfo;
 use App\\Mail\\SigninCancelled;
 use App\\Mail\\SigninConfirmed;
+use App\\Mail\\SigninConformation;
 use App\\Models\\Mensa;
 use App\\Models\\MensaUser;
 use App\\Traits\\Logger;
@@ -208,6 +209,84 @@ class RegistrationController extends Controller
         return response()->json(['message' => 'Registration cancelled.']);
     }
 
+
+
+    public function inviteAttendee(Request $request, Mensa $mensa): JsonResponse
+    {
+        $requester = $request->user();
+        abort_if($requester->service_user, 403);
+        abort_if($mensa->isClosed() || $mensa->max_users <= 0, 409, 'This dinner is closed.');
+
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:191'],
+            'vegetarian' => ['sometimes', 'boolean'],
+            'dishwasher' => ['sometimes', 'boolean'],
+            'allergies' => ['nullable', 'string', 'max:191'],
+            'extra_info' => ['nullable', 'string', 'max:191'],
+            'extra_options' => ['sometimes', 'array'],
+            'extra_options.*' => ['integer'],
+        ]);
+
+        $entraUser = (new AzureAppInfo())->getAzureUserBy('email', $validated['email']);
+        abort_if(!$entraUser, 404, 'No assigned Entra user was found for this email address.');
+
+        $registration = null;
+        DB::transaction(function () use ($mensa, $entraUser, $validated, &$registration) {
+            $locked = Mensa::query()->whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->isClosed() || $locked->max_users <= 0, 409, 'This dinner is closed.');
+
+            $registration = $locked->users()->withTrashed()
+                ->where('user_id', $entraUser->id)
+                ->where('is_intro', false)
+                ->first();
+
+            if ($registration && !$registration->trashed()) {
+                throw ValidationException::withMessages([
+                    'email' => 'This person is already registered for this dinner.',
+                ]);
+            }
+
+            if ($locked->users()->count() + 1 > $locked->max_users) {
+                throw ValidationException::withMessages([
+                    'capacity' => 'This dinner has no remaining capacity.',
+                ]);
+            }
+
+            if (!$registration) {
+                $registration = new MensaUser();
+                $registration->mensa()->associate($locked);
+                $registration->user()->associate($entraUser);
+            } else {
+                $registration->restore();
+            }
+
+            $registration->confirmation_code = bin2hex(random_bytes(32));
+            $registration->is_intro = false;
+            $registration->confirmed = false;
+            $registration->paid = 0;
+            $registration->cooks = false;
+            $registration->dishwasher = (bool) ($validated['dishwasher'] ?? false);
+            $registration->vegetarian = (bool) ($validated['vegetarian'] ?? false);
+            $registration->allergies = $validated['allergies'] ?? $entraUser->allergies;
+            $registration->extra_info = $validated['extra_info'] ?? $entraUser->extra_info;
+            $registration->save();
+            $registration->extraOptions()->sync($this->validOptionIds($locked, $validated['extra_options'] ?? []));
+        });
+
+        $this->log($mensa, $requester->name . ' heeft een inschrijving aangevraagd voor ' . $entraUser->name . '.');
+        if ($entraUser->email) {
+            Mail::to($entraUser)->send(new SigninConformation($registration));
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $registration->id,
+                'name' => $entraUser->name,
+                'confirmed' => false,
+                'confirmation_required' => true,
+            ],
+        ], 201);
+    }
 
     public function storeAttendee(Request $request, Mensa $mensa): JsonResponse
     {

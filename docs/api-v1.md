@@ -28,6 +28,7 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 | POST | `/api/v1/mensae/{mensa}/print-state` | Admin | Send final dinner state and close dinner |
 | GET | `/api/v1/mensae/{mensa}/logs` | Admin | Audit log |
 | POST | `/api/v1/mensae/user-search` | Operator/admin | Search assigned Entra users by display name |
+| POST | `/api/v1/mensae/{mensa}/registrations/invitations` | Authenticated user | Invite an Entra user by email; email confirmation is required |
 | POST | `/api/v1/mensae/{mensa}/registrations/attendees` | Operator/admin | Add an Entra user to a dinner |
 | POST | `/api/v1/mensae/{mensa}/registrations/{registration}/introductions` | Operator/admin | Add introductions to an attendee |
 | GET | `/api/v1/mensae/{mensa}/registrations` | Authorized cook/operator/admin | Dinner registrations |
@@ -56,7 +57,7 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 }
 ```
 
-The `intro` property is optional. Option IDs are checked against the selected dinner. Capacity is checked under a row lock. The API derives the user identity from Sanctum; callers cannot select an arbitrary user.
+The `intro` property is optional. Authenticated users can invite another assigned Entra user by email; that registration remains unconfirmed until the recipient uses the confirmation link. Operators can add an attendee as confirmed. Option IDs are checked against the selected dinner. Capacity is checked under a row lock. The API derives the user identity from Sanctum; callers cannot select an arbitrary user.
 
 ## Migration status
 
