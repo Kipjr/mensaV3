@@ -19,6 +19,7 @@ services:
           - "traefik.http.routers.${PROJECT}.tls.domains[0].sans=${PROJECT_DOMAIN_SANS}"
           - "traefik.http.routers.${PROJECT}.tls.certresolver=${PROJECT_CERT_RESOLVER}"
           - "traefik.http.routers.${PROJECT}.middlewares=${PROJECT_MIDDLEWARES}"
+          - "traefik.http.routers.${PROJECT}.priority=1"
           - "traefik.http.services.${PROJECT}.loadbalancer.server.port=80"
         extra_hosts:
             - 'host.docker.internal:host-gateway'
@@ -33,6 +34,29 @@ services:
 #        profiles:
 #          - prod
 
+
+    mensa.frontend:
+        container_name: "${PROJECT:-mensa}.frontend"
+        build:
+            context: .
+            dockerfile: Dockerfile.frontend
+        image: ghcr.io/vslcatena/mensa:frontend
+        profiles:
+          - prod
+        labels:
+          - "traefik.enable=true"
+          - "traefik.docker.network=${PROJECT_TRAEFIK_NETWORK}"
+          - "traefik.http.routers.${PROJECT}-assets.tls=true"
+          - "traefik.http.routers.${PROJECT}-assets.rule=Host(`${PROJECT_FQDN}`) || Host(`${PROJECT_FQDN2}`) && (PathPrefix(`/css/`) || PathPrefix(`/js/`) || PathPrefix(`/images/`) || PathPrefix(`/fonts/`) || Path(`/mix-manifest.json`) || Path(`/favicon.ico`))"
+          - "traefik.http.routers.${PROJECT}-assets.entrypoints=${PROJECT_ENTRYPOINT}"
+          - "traefik.http.routers.${PROJECT}-assets.priority=100"
+          - "traefik.http.routers.${PROJECT}-assets.tls.domains[0].main=${PROJECT_DOMAIN_MAIN}"
+          - "traefik.http.routers.${PROJECT}-assets.tls.domains[0].sans=${PROJECT_DOMAIN_SANS}"
+          - "traefik.http.routers.${PROJECT}-assets.tls.certresolver=${PROJECT_CERT_RESOLVER}"
+          - "traefik.http.routers.${PROJECT}-assets.middlewares=${PROJECT_MIDDLEWARES}"
+          - "traefik.http.services.${PROJECT}-assets.loadbalancer.server.port=80"
+        networks:
+            - net
 
     mensa.php:
         container_name: "${PROJECT:-mensa}.php"
