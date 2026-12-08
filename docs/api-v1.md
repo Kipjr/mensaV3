@@ -17,16 +17,23 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 | GET | `/api/v1/user` | Authenticated | Current user and application permissions |
 | PATCH | `/api/v1/user/settings` | Authenticated | Update personal food preferences |
 | GET | `/api/v1/faqs` | Public | FAQ list |
-| POST | `/api/v1/faqs` | Admin | Create FAQ |
-| PUT | `/api/v1/faqs/{faq}` | Admin | Update FAQ |
-| DELETE | `/api/v1/faqs/{faq}` | Admin | Delete FAQ |
+| POST / PUT / DELETE | `/api/v1/faqs` | Admin | FAQ management |
 | GET | `/api/v1/mensae?page=0` | Public | Two-week dinner listing |
 | GET | `/api/v1/mensae/{mensa}` | Authenticated, authorized cook/operator/admin | Dinner details |
-| GET | `/api/v1/mensae/{mensa}/registrations` | Authenticated, authorized cook/operator/admin | Dinner registrations |
+| POST | `/api/v1/mensae` | Admin | Create dinner |
+| PUT | `/api/v1/mensae/{mensa}` | Operator/admin | Update dinner; operators can change only dinner price and capacity |
+| POST | `/api/v1/mensae/{mensa}/close` | Admin | Close dinner |
+| POST | `/api/v1/mensae/{mensa}/reopen` | Admin | Reopen dinner |
+| POST | `/api/v1/mensae/{mensa}/cancel` | Operator/admin | Cancel dinner |
+| POST | `/api/v1/mensae/{mensa}/print-state` | Admin | Send final dinner state and close dinner |
+| GET | `/api/v1/mensae/{mensa}/logs` | Admin | Audit log |
+| GET | `/api/v1/mensae/{mensa}/registrations` | Authorized cook/operator/admin | Dinner registrations |
 | POST | `/api/v1/mensae/{mensa}/registrations` | Authenticated user | Register self and optionally one introduction |
-| PATCH | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Update a registration |
-| DELETE | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Cancel a registration |
+| PATCH / DELETE | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Update or cancel a registration |
 | PATCH | `/api/v1/mensae/{mensa}/registrations/{registration}/payment` | Operator/admin | Toggle payment status |
+| GET | `/api/v1/registration-links/{code}` | Registration capability link | Read confirmation-link state |
+| POST | `/api/v1/registration-links/{code}/confirm` | Registration capability link | Confirm registration |
+| POST | `/api/v1/registration-links/{code}/cancel` | Registration capability link | Cancel registration |
 
 ## Registration payload
 
@@ -50,4 +57,4 @@ The `intro` property is optional. Option IDs are checked against the selected di
 
 ## Migration status
 
-The API currently covers current-user context, personal settings, FAQ management, dinner listing/details, registration listing/create/update/cancel, and payment toggling. Dinner creation/editing, close/reopen/cancel, printing, logs, Entra user lookup and bulk introductions, plus public confirmation-link workflows still require API endpoints. Existing Blade routes remain available during this migration.
+The API now covers current-user context, personal settings, FAQ management, dinner listing/details and administration, registration listing/create/update/cancel, payment toggling, and confirmation-link actions. Entra user lookup and bulk introduction workflows remain to be migrated. Existing Blade routes remain available during this migration.
