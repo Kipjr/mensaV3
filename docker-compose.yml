@@ -47,7 +47,7 @@ services:
           - "traefik.enable=true"
           - "traefik.docker.network=${PROJECT_TRAEFIK_NETWORK}"
           - "traefik.http.routers.${PROJECT}-assets.tls=true"
-          - "traefik.http.routers.${PROJECT}-assets.rule=Host(`${PROJECT_FQDN}`) || Host(`${PROJECT_FQDN2}`) && (PathPrefix(`/css/`) || PathPrefix(`/js/`) || PathPrefix(`/images/`) || PathPrefix(`/fonts/`) || Path(`/mix-manifest.json`) || Path(`/favicon.ico`))"
+          - "traefik.http.routers.${PROJECT}-assets.rule=(Host(`${PROJECT_FQDN}`) || Host(`${PROJECT_FQDN2}`)) && (PathPrefix(`/css/`) || PathPrefix(`/js/`) || PathPrefix(`/images/`) || PathPrefix(`/fonts/`) || Path(`/mix-manifest.json`) || Path(`/favicon.ico`))"
           - "traefik.http.routers.${PROJECT}-assets.entrypoints=${PROJECT_ENTRYPOINT}"
           - "traefik.http.routers.${PROJECT}-assets.priority=100"
           - "traefik.http.routers.${PROJECT}-assets.tls.domains[0].main=${PROJECT_DOMAIN_MAIN}"
