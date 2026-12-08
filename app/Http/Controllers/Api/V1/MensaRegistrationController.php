@@ -21,7 +21,6 @@ class MensaRegistrationController extends Controller
                 'user' => [
                     'id' => $registration->user->id,
                     'name' => $registration->user->name,
-                    'email' => $registration->user->email,
                 ],
                 'is_intro' => (bool) $registration->is_intro,
                 'confirmed' => (bool) $registration->confirmed,

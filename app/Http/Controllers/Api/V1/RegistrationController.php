@@ -3,6 +3,7 @@
 namespace App\\Http\\Controllers\\Api\\V1;
 
 use App\\Http\\Controllers\\Controller;
+use App\\Helpers\\MSGraphAPI\\Application as AzureAppInfo;
 use App\\Mail\\SigninCancelled;
 use App\\Mail\\SigninConfirmed;
 use App\\Models\\Mensa;
@@ -205,6 +206,128 @@ class RegistrationController extends Controller
         }
 
         return response()->json(['message' => 'Registration cancelled.']);
+    }
+
+
+    public function storeAttendee(Request $request, Mensa $mensa): JsonResponse
+    {
+        abort_unless($request->user()->mensa_admin || $request->user()->service_user, 403);
+        abort_if($mensa->isClosed() || $mensa->max_users <= 0, 409, 'This dinner is closed.');
+
+        $validated = $request->validate([
+            'user_id' => ['required', 'uuid'],
+            'dishwasher' => ['sometimes', 'boolean'],
+            'vegetarian' => ['sometimes', 'boolean'],
+            'allergies' => ['nullable', 'string', 'max:191'],
+            'extra_info' => ['nullable', 'string', 'max:191'],
+            'extra_options' => ['sometimes', 'array'],
+            'extra_options.*' => ['integer'],
+        ]);
+
+        $entraUser = (new AzureAppInfo())->getAzureUserBy('id', $validated['user_id']);
+        abort_if(!$entraUser, 404, 'Entra user not found.');
+
+        $registration = null;
+        DB::transaction(function () use ($mensa, $entraUser, $validated, &$registration) {
+            $locked = Mensa::query()->whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->isClosed() || $locked->max_users <= 0, 409, 'This dinner is closed.');
+
+            $registration = $locked->users()->withTrashed()
+                ->where('user_id', $entraUser->id)
+                ->where('is_intro', false)
+                ->first();
+
+            if ($registration && !$registration->trashed()) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'This person is already registered for this dinner.',
+                ]);
+            }
+
+            if ($locked->users()->count() + 1 > $locked->max_users) {
+                throw ValidationException::withMessages([
+                    'capacity' => 'This dinner has no remaining capacity.',
+                ]);
+            }
+
+            if (!$registration) {
+                $registration = new MensaUser();
+                $registration->mensa()->associate($locked);
+                $registration->user()->associate($entraUser);
+            } else {
+                $registration->restore();
+            }
+
+            $registration->confirmation_code = bin2hex(random_bytes(32));
+            $registration->is_intro = false;
+            $registration->confirmed = true;
+            $registration->paid = 0;
+            $registration->cooks = false;
+            $registration->dishwasher = (bool) ($validated['dishwasher'] ?? false);
+            $registration->vegetarian = (bool) ($validated['vegetarian'] ?? false);
+            $registration->allergies = $validated['allergies'] ?? $entraUser->allergies;
+            $registration->extra_info = $validated['extra_info'] ?? $entraUser->extra_info;
+            $registration->save();
+            $registration->extraOptions()->sync($this->validOptionIds($locked, $validated['extra_options'] ?? []));
+        });
+
+        $this->log($mensa, $entraUser->name . ' is ingeschreven door een operator.');
+        if ($entraUser->email) {
+            Mail::to($entraUser)->send(new SigninConfirmed($registration));
+        }
+
+        return response()->json(['data' => $this->serialize($registration)], 201);
+    }
+
+    public function storeIntroductions(Request $request, Mensa $mensa, MensaUser $registration): JsonResponse
+    {
+        abort_unless($request->user()->mensa_admin || $request->user()->service_user, 403);
+        abort_unless((string) $registration->mensa_id === (string) $mensa->id && !$registration->is_intro, 404);
+        abort_if($mensa->isClosed() || $mensa->max_users <= 0, 409, 'This dinner is closed.');
+
+        $validated = $request->validate([
+            'introductions' => ['required', 'array', 'min:1', 'max:999'],
+            'introductions.*.vegetarian' => ['sometimes', 'boolean'],
+            'introductions.*.allergies' => ['nullable', 'string', 'max:191'],
+            'introductions.*.extra_info' => ['nullable', 'string', 'max:191'],
+            'introductions.*.extra_options' => ['sometimes', 'array'],
+            'introductions.*.extra_options.*' => ['integer'],
+        ]);
+
+        $confirmationCode = bin2hex(random_bytes(32));
+        $created = DB::transaction(function () use ($mensa, $registration, $validated, $confirmationCode) {
+            $locked = Mensa::query()->whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            $items = $validated['introductions'];
+            if ($locked->users()->count() + count($items) > $locked->max_users) {
+                throw ValidationException::withMessages([
+                    'introductions' => 'This dinner has insufficient remaining capacity.',
+                ]);
+            }
+
+            $created = collect();
+            foreach ($items as $item) {
+                $intro = new MensaUser();
+                $intro->mensa()->associate($locked);
+                $intro->user()->associate($registration->user);
+                $intro->confirmation_code = $confirmationCode;
+                $intro->is_intro = true;
+                $intro->confirmed = true;
+                $intro->paid = 0;
+                $intro->cooks = false;
+                $intro->dishwasher = false;
+                $intro->vegetarian = (bool) ($item['vegetarian'] ?? false);
+                $intro->allergies = $item['allergies'] ?? null;
+                $intro->extra_info = $item['extra_info'] ?? null;
+                $intro->save();
+                $intro->extraOptions()->sync($this->validOptionIds($locked, $item['extra_options'] ?? []));
+                $created->push($intro);
+            }
+
+            return $created;
+        });
+
+        $this->log($mensa, $created->count() . ' introduction(s) added for ' . $registration->user->name . '.');
+
+        return response()->json(['data' => $created->map(fn ($item) => $this->serialize($item))->values()], 201);
     }
 
     private function validOptionIds(Mensa $mensa, array $optionIds): array

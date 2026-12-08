@@ -7,6 +7,7 @@ use App\\Http\\Controllers\\Api\\V1\\MensaManagementController;
 use App\\Http\\Controllers\\Api\\V1\\MensaRegistrationController;
 use App\\Http\\Controllers\\Api\\V1\\PaymentController;
 use App\\Http\\Controllers\\Api\\V1\\RegistrationController;
+use App\\Http\\Controllers\\Api\\V1\\UserLookupController;
 use App\\Http\\Controllers\\Api\\V1\\UserController;
 use App\\Http\\Controllers\\Api\\V1\\UserSettingsController;
 use Illuminate\\Support\\Facades\\Route;
@@ -32,9 +33,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->where('code', '[a-f0-9]{64}')->middleware('throttle:10,1')->name('registration-links.cancel');
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/mensae/user-search', [UserLookupController::class, 'search'])->middleware('operator')->name('mensae.user-search');
         Route::get('/mensae/{mensa}', [MensaController::class, 'show'])->name('mensae.show');
         Route::get('/mensae/{mensa}/registrations', [MensaRegistrationController::class, 'index'])->name('mensae.registrations.index');
         Route::post('/mensae/{mensa}/registrations', [RegistrationController::class, 'store'])->name('mensae.registrations.store');
+        Route::post('/mensae/{mensa}/registrations/attendees', [RegistrationController::class, 'storeAttendee'])->middleware('operator')->name('mensae.registrations.attendees.store');
+        Route::post('/mensae/{mensa}/registrations/{registration}/introductions', [RegistrationController::class, 'storeIntroductions'])->middleware('operator')->name('mensae.registrations.introductions.store');
         Route::patch('/mensae/{mensa}/registrations/{registration}', [RegistrationController::class, 'update'])->name('mensae.registrations.update');
         Route::delete('/mensae/{mensa}/registrations/{registration}', [RegistrationController::class, 'destroy'])->name('mensae.registrations.destroy');
         Route::patch('/mensae/{mensa}/registrations/{registration}/payment', [PaymentController::class, 'toggle'])->middleware('operator')->name('mensae.registrations.payment');

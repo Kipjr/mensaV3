@@ -27,6 +27,9 @@ Set `SANCTUM_STATEFUL_DOMAINS` to the browser host, including a port in local de
 | POST | `/api/v1/mensae/{mensa}/cancel` | Operator/admin | Cancel dinner |
 | POST | `/api/v1/mensae/{mensa}/print-state` | Admin | Send final dinner state and close dinner |
 | GET | `/api/v1/mensae/{mensa}/logs` | Admin | Audit log |
+| POST | `/api/v1/mensae/user-search` | Operator/admin | Search assigned Entra users by display name |
+| POST | `/api/v1/mensae/{mensa}/registrations/attendees` | Operator/admin | Add an Entra user to a dinner |
+| POST | `/api/v1/mensae/{mensa}/registrations/{registration}/introductions` | Operator/admin | Add introductions to an attendee |
 | GET | `/api/v1/mensae/{mensa}/registrations` | Authorized cook/operator/admin | Dinner registrations |
 | POST | `/api/v1/mensae/{mensa}/registrations` | Authenticated user | Register self and optionally one introduction |
 | PATCH / DELETE | `/api/v1/mensae/{mensa}/registrations/{registration}` | Owner/operator/admin | Update or cancel a registration |
@@ -57,4 +60,4 @@ The `intro` property is optional. Option IDs are checked against the selected di
 
 ## Migration status
 
-The API now covers current-user context, personal settings, FAQ management, dinner listing/details and administration, registration listing/create/update/cancel, payment toggling, and confirmation-link actions. Entra user lookup and bulk introduction workflows remain to be migrated. Existing Blade routes remain available during this migration.
+The API now covers current-user context, personal settings, FAQ management, dinner listing/details and administration, registration listing/create/update/cancel, payment toggling, and confirmation-link actions. Bulk introductions are supported; remaining web-only flows are limited to the old Blade-specific presentation and any unported mail-driven registration editing. Existing Blade routes remain available during this migration.
