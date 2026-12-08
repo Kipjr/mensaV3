@@ -23,7 +23,9 @@ class FaqController extends Controller
             'answer' => ['required', 'string'],
         ]);
 
-        $faq = new Faq($validated);
+        $faq = new Faq();
+        $faq->question = $validated['question'];
+        $faq->answer = $validated['answer'];
         $faq->lastEditedBy()->associate($request->user());
         $faq->save();
 
@@ -37,7 +39,8 @@ class FaqController extends Controller
             'answer' => ['required', 'string'],
         ]);
 
-        $faq->fill($validated);
+        $faq->question = $validated['question'];
+        $faq->answer = $validated['answer'];
         $faq->lastEditedBy()->associate($request->user());
         $faq->save();
 
