@@ -2,6 +2,17 @@ name: Sail Publish
 
 on:
   workflow_dispatch:
+    inputs:
+      nodejs_version:
+        description: "NodeJS Version"
+        required: true
+        default: "26"
+        type: string
+      php_version:
+        description: "PHP Version"
+        required: true
+        default: "8.5"
+        type: string
 
 
 env:
@@ -16,6 +27,12 @@ jobs:
       packages: write
 
     steps:
+      - name: Set environment variables (workflow)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+            echo "PHP_VERSION=${{ inputs.php_version }}" >> $GITHUB_ENV
+            echo "NODEJS_VERSION=${{ inputs.nodejs_version }}" >> $GITHUB_ENV
+ 
       - uses: actions/checkout@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -68,7 +85,9 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context:  ${{ github.workspace }}/vendor/laravel/sail/runtimes/${{  env.SAIL_VERSION }}
-          build-args: WWWGROUP=${{ env.WWWGROUP }}
+          build-args: 
+            WWWGROUP=${{ env.WWWGROUP }}
+            NODE_VERSION=${{ env.NODEJS_VERSION }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
