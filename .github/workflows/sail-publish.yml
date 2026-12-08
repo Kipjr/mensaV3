@@ -3,8 +3,8 @@ name: Sail Publish
 on:
   workflow_dispatch:
     inputs:
-      nodejs_version:
-        description: "NodeJS Version"
+      node_version:
+        description: "Node Version"
         required: true
         default: "26"
         type: string
@@ -31,7 +31,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: |
             echo "PHP_VERSION=${{ inputs.php_version }}" >> $GITHUB_ENV
-            echo "NODEJS_VERSION=${{ inputs.nodejs_version }}" >> $GITHUB_ENV
+            echo "NODE_VERSION=${{ inputs.node_version }}" >> $GITHUB_ENV
  
       - uses: actions/checkout@v4
       - name: Set up Docker Buildx
@@ -71,7 +71,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,priority=1001,value=sail-${{ env.SAIL_VERSION }}-app
+            type=raw,priority=1001,value=sail-${{ env.PHP_VERSION }}-app
             type=semver,pattern=dev-{{raw}}
             type=raw,value=dev-{{date 'YYYYMMDD-hhmmss' tz='Europe/Amsterdam'}}
             type=raw,value=dev-{{branch}}-{{sha}}
@@ -84,10 +84,10 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
-          context:  ${{ github.workspace }}/vendor/laravel/sail/runtimes/${{  env.SAIL_VERSION }}
+          context:  ${{ github.workspace }}/vendor/laravel/sail/runtimes/${{  env.PHP_VERSION }}
           build-args: 
             WWWGROUP=${{ env.WWWGROUP }}
-            NODE_VERSION=${{ env.NODEJS_VERSION }}
+            NODE_VERSION=${{ env.NODE_VERSION }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
