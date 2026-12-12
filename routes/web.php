@@ -26,15 +26,15 @@ Route::match(['get', 'post'], 'faq/delete/{id}',  [FaqController::class, 'delete
 
 // Login and log out with azure
 Route::match(['get', 'post'], '/login', [AuthLoginController::class, 'login'])->name('login');
-Route::get('login/{token}',  [AuthLoginController::class, 'loginByToken']);
+Route::get('login/{token}', [AuthLoginController::class, 'loginByToken'])->middleware('throttle:5,1');
 Route::post('logout',  [AuthLoginController::class, 'logout'])->name('logout');
 
 Route::get('/auth/callback', [AuthLoginController::class,'callback'])->name('callback');
 
 // Verify confirmation and sign out
-Route::get('signin/{code}/confirm',  [ConfirmController::class, 'confirm'])->name('signin.confirm');
-Route::match(['get', 'post'], 'signin/{userId}/edit', [SigninController::class, 'mailSignin'])->name('signin.edit');
-Route::get('signin/{code}/signout',  [ConfirmController::class, 'cancel'])->name('signin.cancel');
+Route::match(['get', 'post'], 'signin/{code}/confirm', [ConfirmController::class, 'confirm'])->middleware('throttle:10,1')->name('signin.confirm');
+Route::match(['get', 'post'], 'signin/{userId}/edit', [SigninController::class, 'mailSignin'])->middleware('throttle:10,1')->name('signin.edit');
+Route::match(['get', 'post'], 'signin/{code}/signout', [ConfirmController::class, 'cancel'])->middleware('throttle:10,1')->name('signin.cancel');
 
 Route::match(['get', 'post'], 'settings',  [UserSettingsController::class, 'changeSettings'])->name('user.settings');
 
@@ -50,7 +50,7 @@ Route::prefix('mensa')->group(function() {
     // Mensa administration
     Route::post('{mensaId}/togglepaid', [MensaAdminController::class, 'togglePaid'])->name('mensa.togglepaid');
     Route::match(['get', 'post'], '{mensaId}/signin/new', [MensaAdminController::class, 'newSignin'])->name('mensa.newsignin');
-    Route::match(['get', 'post'], '{mensaId}/signin/{lidnummer}/bulk', [MensaAdminController::class, 'bulkSignin'])->name('mensa.newsignin.bulk');
+    Route::match(['get', 'post'], '{mensaId}/signin/{userId}/bulk', [MensaAdminController::class, 'bulkSignin'])->name('mensa.newsignin.bulk');
     Route::match(['get', 'post'], '{mensaId}/signin/{userId}/edit', [SigninController::class, 'editSignin'])->name('mensa.editsignin');
     Route::match(['get', 'post'], '{mensaId}/signin/{userId}/delete', [MensaAdminController::class, 'removeSignin'])->name('mensa.removesignin');
     Route::match(['get', 'post'], '{mensaId}/printstate/preview', [MensaAdminController::class, 'printStatePreview'])->name('mensa.printstate.preview');
@@ -63,7 +63,7 @@ Route::prefix('mensa')->group(function() {
 
     // Sign in and sign out
     Route::post('search', [MensaAdminController::class, 'requestUserLookup'])->name('mensa.searchusers');
-    Route::match(['get', 'post'], '{mensaId}/signin/{lidnummer?}', [SigninController::class, 'newSignin'])->name('signin');
+    Route::match(['get', 'post'], '{mensaId}/signin/{userId?}', [SigninController::class, 'newSignin'])->middleware('throttle:10,1')->name('signin');
     Route::post('{mensaId}/signout', [SigninController::class, 'signout'])->name('signout');
 });
 

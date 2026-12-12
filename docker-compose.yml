@@ -38,11 +38,11 @@ services:
         container_name: "${PROJECT:-mensa}.php"
         pull_policy: missing
         build:
-            context: ./vendor/laravel/sail/runtimes/${SAIL_VERSION:-8.1}
+            context: ./vendor/laravel/sail/runtimes/${SAIL_VERSION:-8.5}
             dockerfile: Dockerfile
             args:
                 WWWGROUP: '${WWWGROUP}'
-        image: ghcr.io/vslcatena/mensa:sail-${SAIL_VERSION:-8.1}-app
+        image: ghcr.io/vslcatena/mensa:sail-${SAIL_VERSION:-8.5}-app
         extra_hosts:
             - 'host.docker.internal:host-gateway'
         profiles:

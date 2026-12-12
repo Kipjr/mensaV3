@@ -47,17 +47,20 @@ return [
     'service_users' => [
         'users' => [
             [
-                'lidnummer' => 'bar_soos',
+                'key' => 'bar_soos',
                 'name' => 'Bar soos',
                 'token' => env('MENSA_ACCOUNTURL_BAR001'),
             ],
             [
-                'lidnummer' => 'bar_fz',
+                'key' => 'bar_fz',
                 'name' => 'Bar filmzaal',
                 'token' => env('MENSA_ACCOUNTURL_BAR002'),
             ]
         ],
-        'whitelisted_ips' => explode(',', env('MENSA_ACCOUNT_WHITELIST_IPS')),
+        'whitelisted_ips' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('MENSA_ACCOUNT_WHITELIST_IPS', ''))
+        ))),
     ],
 
 ];

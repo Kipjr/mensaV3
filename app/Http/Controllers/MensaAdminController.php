@@ -16,6 +16,8 @@ use App\Helpers\MSGraphAPI\Application as AzureAppInfo;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class MensaAdminController extends MensaCookController
 {
@@ -23,7 +25,20 @@ class MensaAdminController extends MensaCookController
     public function __construct()
     {
         parent::__construct();
-        $this->middleware('IsAdmin');
+        $this->middleware('IsAdmin')->except([
+            'togglePaid',
+            'removeSignin',
+            'newSignin',
+            'requestUserLookup',
+            'bulkSignin',
+        ]);
+        $this->middleware('IsOperator')->only([
+            'togglePaid',
+            'removeSignin',
+            'newSignin',
+            'requestUserLookup',
+            'bulkSignin',
+        ]);
     }
 
     public function showLogs(Request $request, $mensaId){
@@ -46,6 +61,10 @@ class MensaAdminController extends MensaCookController
             return response()->json([
                 'error' => 'MensaUser niet gevonden!'
             ]);
+        }
+
+        if ((string) $mensaUser->mensa_id !== (string) $mensaId) {
+            return response()->json(['error' => 'MensaUser niet gevonden!'], 404);
         }
 
         if($mensaUser->mensa->closed){
@@ -71,6 +90,11 @@ class MensaAdminController extends MensaCookController
             return redirect(route('mensa.signins', ['mensaId' => $mensaId]))->with('error', 'Gebruiker niet gevonden!');
         }
 
+        if ((string) $mUser->mensa_id !== (string) $mensaId) {
+            return redirect(route('mensa.signins', ['mensaId' => $mensaId]))
+                ->with('error', 'Gebruiker niet gevonden!');
+        }
+
         if($mUser->mensa->closed){
             return redirect(route('mensa.overview', ['mensaId' => $mensaId]))->with('error', 'Deze mensa is al gesloten!');
         }
@@ -79,7 +103,15 @@ class MensaAdminController extends MensaCookController
             return view('mensae.confirmsignout', compact('mUser'));
         }
 
-        $mUser->delete();
+        // Removing a main registration also removes its linked introductions.
+        // Removing one introduction must not remove the other introductions.
+        DB::transaction(function () use ($mUser) {
+            if (!$mUser->is_intro) {
+                $mUser->intros()->delete();
+            }
+
+            $mUser->delete();
+        });
 
         // Log the deletion
         $this->log($mUser->mensa, $mUser->user->name.' is uitgeschreven.');
@@ -107,18 +139,18 @@ class MensaAdminController extends MensaCookController
         }
 
         $request->validate([
-            'lidnummer' => 'required',
+            'user_id' => 'required|uuid',
         ]);
 
         if($request->has('bulk')){
-            return redirect(route('mensa.newsignin.bulk', ['mensaId' => $mensa->id, 'lidnummer' => $request->get('lidnummer')]));
+            return redirect(route('mensa.newsignin.bulk', ['mensaId' => $mensa->id, 'userId' => $request->get('user_id')]));
         }
 
-        return redirect(route('signin', ['mensaId' => $mensaId, 'lidnummer' => $request->get('lidnummer')]));
+        return redirect(route('signin', ['mensaId' => $mensaId, 'userId' => $request->get('user_id')]));
     }
 
     public function requestUserLookup(Request $request){
-        $request->validate(['name' => 'regex:/^[a-zA-Z _]+$/']);
+        $request->validate(['name' => 'required|string|min:2|max:100']);
         $azureAppInfo = new AzureAppInfo();
         return response()->json($azureAppInfo->searchAzureUsers($request->get('name')));
     }
@@ -133,6 +165,11 @@ class MensaAdminController extends MensaCookController
         if($request->isMethod("get")){
             return view('mensae.confirmprintstate', compact('mensa'));
         }
+
+        // Remove unconfirmed registrations only when the operator confirms
+        // printing the final state, never while rendering the preview.
+        $mensa->users()->where('confirmed', '0')->delete();
+
         Mail::to(config('mensa.contact.printer'))->send(new MensaState($mensa));
 
         $mensa->closed = true;
@@ -153,9 +190,8 @@ class MensaAdminController extends MensaCookController
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        // Delete all unconfirmed users
-        $mensa->users()->where('confirmed', '0')->delete();
-
+        // Preview is read-only. Unconfirmed registrations are removed
+        // only after the final print action is submitted.
         return new MensaState($mensa);
     }
 
@@ -201,53 +237,91 @@ class MensaAdminController extends MensaCookController
         return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa gesloten voor aanpassingen!');
     }
 
-    public function bulkSignin(Request $request, $mensaId, $lidnummer){
+    public function bulkSignin(Request $request, $mensaId, $userId)
+    {
         try {
             $mensa = Mensa::findOrFail($mensaId);
-        } catch(ModelNotFoundException $e){
+        } catch (ModelNotFoundException $e) {
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
-        $azureAppInfo = new azureAppInfo;
-        $user = $azureAppInfo->getAzureUserBy('description', $lidnummer);
-        if($user == null){
-            return redirect()->back()->with('error', 'Inschrijving niet gevonden! Als je denkt dat dit een fout is neem dan contact op met ' . config('mensa.contact.mail') . '.');
+
+        if ($mensa->closed || $mensa->isClosed()) {
+            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))
+                ->with('error', 'Deze mensa is al gesloten!');
         }
 
-        if($request->isMethod('get')){
+        $azureAppInfo = new AzureAppInfo();
+        $user = $azureAppInfo->getAzureUserBy('id', $userId);
+
+        if ($user === null) {
+            return redirect()->back()->with(
+                'error',
+                'Inschrijving niet gevonden! Als je denkt dat dit een fout is neem dan contact op met ' .
+                config('mensa.contact.mail') . '.'
+            );
+        }
+
+        if ($request->isMethod('get')) {
             return view('mensae.bulkenlistintros', compact('mensa', 'user'));
         }
 
-        $baseIntroUser = new MensaUser();
-        $baseIntroUser->is_intro = true;
-        $baseIntroUser->cooks = false;
-        $baseIntroUser->dishwasher = false;
-        $baseIntroUser->paid = false;
-        $baseIntroUser->confirmed = true;
-        $baseIntroUser->mensa()->associate($mensa);
-        $baseIntroUser->lidnummer = $user->lidnummer;
-        $baseIntroUser->confirmation_code = bin2hex(random_bytes(32));
+        $validated = $request->validate([
+            'intro' => 'required|array|min:1|max:999',
+            'intro.*.allergies' => 'nullable|string|max:191',
+            'intro.*.info' => 'nullable|string|max:191',
+            'intro.*.vegetarian' => 'sometimes|accepted',
+            'intro.*.option' => 'sometimes|array',
+        ]);
 
-        foreach($request->all("intro")['intro'] as $introData){
-            $introUser = $baseIntroUser->replicate();
-            $introUser->vegetarian = isset($introData['vegetarian']);
-            $introUser->allergies = $introData['allergies'];
-            $introUser->extra_info = $introData['info'];
+        $introData = $validated['intro'];
+        $count = count($introData);
+        $confirmationCode = bin2hex(random_bytes(32));
 
-            $introUser->save();
-            if(isset($introData['extraOptions'])){
-                foreach($introData['extraOptions'] as $id){
-                    try {
-                        $extraOption = $mensa->extraOptions()->findOrFail($id);
-                        $introUser->extraOptions()->attach($extraOption);
-                    } catch(ModelNotFoundException $e){}
+        DB::transaction(function () use ($mensa, $user, $introData, $count, $confirmationCode) {
+            $lockedMensa = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedMensa->users()->count() + $count > $lockedMensa->max_users) {
+                throw ValidationException::withMessages([
+                    'intro' => 'Deze mensa heeft onvoldoende beschikbare plaatsen.',
+                ]);
+            }
+
+            foreach ($introData as $data) {
+                $introUser = new MensaUser();
+                $introUser->is_intro = true;
+                $introUser->cooks = false;
+                $introUser->dishwasher = false;
+                $introUser->paid = false;
+                $introUser->confirmed = true;
+                $introUser->mensa()->associate($lockedMensa);
+                $introUser->user()->associate($user);
+                $introUser->confirmation_code = $confirmationCode;
+                $introUser->vegetarian = !empty($data['vegetarian']);
+                $introUser->allergies = $data['allergies'] ?? null;
+                $introUser->extra_info = $data['info'] ?? null;
+                $introUser->save();
+
+                foreach (array_keys($data['option'] ?? []) as $optionId) {
+                    $extraOption = $lockedMensa->extraOptions()->find($optionId);
+
+                    if (!$extraOption) {
+                        throw ValidationException::withMessages([
+                            'intro' => 'Een geselecteerde extra optie is ongeldig.',
+                        ]);
+                    }
+
+                    $introUser->extraOptions()->attach($extraOption);
                 }
             }
-        }
+        });
 
-        $count = count($request->all('intro')['intro']);
+        $this->log(
+            $mensa,
+            $count . ' intro' . ($count === 1 ? '' : 's') . ' ingeschreven voor ' . $user->name . '.'
+        );
 
-        $this->log($mensa, $count.' intro'.($count == 1?'':'s').' ingeschreven voor '.$user->name.'.');
-
-        return redirect(route('mensa.signins', ['mensaId' => $mensa->id]))->with('info', $count.' intro'.($count == 1?'':'s').' succesvol ingeschreven voor '.$user->name.'!');
+        return redirect(route('mensa.signins', ['mensaId' => $mensa->id]))
+            ->with('info', $count . ' intro' . ($count === 1 ? '' : 's') . ' succesvol ingeschreven voor ' . $user->name . '!');
     }
+
 }

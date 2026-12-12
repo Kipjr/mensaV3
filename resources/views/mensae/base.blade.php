@@ -14,8 +14,10 @@
                     <div class="panel-body">
                         <div class="btn-group btn-group-justified">
                             @if(!$mensa->closed && $mensa->max_users > 0)
-                                @admin <a href="{{ route('mensa.newsignin', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Iemand inschrijven</a> @endadmin
-                                <a href="{{ route('mensa.edit', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensagegevens wijzigen</a>
+                                @if(Auth::user()->mensa_admin || Auth::user()->service_user)
+                                    <a href="{{ route('mensa.newsignin', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Iemand inschrijven</a>
+                                    <a href="{{ route('mensa.edit', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensagegevens wijzigen</a>
+                                @endif
                             @else
                                 @admin
                                     <a href="{{ route('mensa.open', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensa openen voor wijzigingen</a>
@@ -26,7 +28,7 @@
                             @admin
                                 <a href="{{ route('mensa.printstate', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensastaat printen</a>
                             @endadmin
-                            @if(!$mensa->closed && $mensa->max_users > 0)
+                            @if(!$mensa->closed && $mensa->max_users > 0 && (Auth::user()->mensa_admin || Auth::user()->service_user))
                                 <a href="{{ route('mensa.cancel', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensa annuleren</a>
                             @endif
                         </div>

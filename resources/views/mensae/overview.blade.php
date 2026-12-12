@@ -48,7 +48,7 @@
         <div class="alert alert-warning">
             Er zijn leden die hun inschrijving nooit bevestigd hebben en derhalve vanzelf uitgeschreven zijn:<br />
             @foreach($unconfirmedUsers as $unconfirmedUser)
-                {{ $unconfirmedUser->user->name }} ({{ $unconfirmedUser->user->phonenumber }})<br />
+                {{ $unconfirmedUser->user->name }}<br />
             @endforeach
         </div>
     @endif

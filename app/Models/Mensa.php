@@ -20,8 +20,8 @@ class Mensa extends Model
     {
         if($order) {
             return $this->hasMany('App\Models\MensaUser')
-                ->select(DB::raw('*, mensa_users.extra_info as extra_info, mensa_users.allergies as allergies, mensa_users.vegetarian as vegetarian, mensa_users.created_at as created_at, mensa_users.updated_at as updated_at'))
-                ->join('users', 'users.lidnummer', '=', 'mensa_users.lidnummer')
+                ->select('mensa_users.*', 'users.name as name')
+                ->join('users', 'users.id', '=', 'mensa_users.user_id')
                 ->orderBy('cooks', 'DESC')
                 ->orderBy('dishwasher', 'DESC')
                 ->orderBy('users.name')
@@ -51,9 +51,14 @@ class Mensa extends Model
     }
 
     public function cooks($order = false){
-        if($this->cooks === null) {
-            $this->cooks = $this->users($order)->where('cooks', '1')->get();
+        if ($order) {
+            return $this->users(true)->where('cooks', '1')->get();
         }
+
+        if ($this->cooks === null) {
+            $this->cooks = $this->users()->where('cooks', '1')->get();
+        }
+
         return $this->cooks;
     }
 

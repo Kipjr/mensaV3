@@ -4,22 +4,17 @@ namespace App\Helpers\MSGraphAPI;
 
 use GuzzleHttp;
 use Illuminate\Support\Str;
-use Illuminate\Support\Arr;
 
 class Application {
 
     protected $accessToken;
-    public $employeeNumberProperty;
-    public $descriptionProperty;
     public $mailProperty;
     private $allUserProperties;
 
     public function __construct() {
         $extension_app_id = Str::remove('-', config('services.azure.extension_app_id'));
-        $this->employeeNumberProperty = 'extension_' . $extension_app_id . '_employeeNumber';
-        $this->descriptionProperty = 'extension_' . $extension_app_id . '_description';
         $this->mailProperty = 'extension_' . $extension_app_id . '_mail';
-        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,businessPhones,onPremisesSamAccountName,employeeId,' . $this->descriptionProperty . ',' . $this->employeeNumberProperty  . ',' . $this->mailProperty;
+        $this->allUserProperties = '$select=id,displayName,surname,givenName,userPrincipalName,mail,' . $this->mailProperty;
     }
 
     public function getToken() {
@@ -41,130 +36,133 @@ class Application {
         return $token->access_token;
     }
 
-    public function getUsers($topN = null, $searchProperty = null, $searchValue = null, $checkAdmin = False) {
+    public function getUsers($topN = null, $searchProperty = null, $searchValue = null, $checkAdmin = false)
+    {
+        if (in_array($searchProperty, ['id', 'email'], true) &&
+            ($searchValue === null || trim((string) $searchValue) === '')) {
+            return collect();
+        }
+
         $token = $this->getToken();
-        if ($token) {
-            $graph = new \Microsoft\Graph\Graph;
-            $graph
-            ->setApiVersion("v1.0")
+        if (!$token) {
+            return collect();
+        }
+
+        $graph = new \Microsoft\Graph\Graph();
+        $graph
+            ->setApiVersion('v1.0')
             ->setAccessToken($token);
 
-            // if request for max items then append to query
-            $topN = $topN ? '&$top=' . $topN : null;
-            // if request for extensionProperty then translate the propertyName
-            switch ($searchProperty) {
-                case 'employeeNumber':
-                    $searchProperty = $this->employeeNumberProperty;
-                    $search = $searchProperty && $searchValue ? '&$filter='. $searchProperty . ' eq \'' . $searchValue . '\'' : null;
-                    break;
-                case 'description':
-                    $searchProperty = $this->descriptionProperty;
-                    $search = $searchProperty && $searchValue ? '&$filter='. $searchProperty . ' eq \'' . $searchValue . '\'' : null;
-                    break;
-                case 'email':
-                    $searchProperty = $this->mailProperty;
-                    $search = $searchProperty && $searchValue ? '&$filter='. $searchProperty . ' eq \'' . $searchValue . '\'' : null;
-                    break;
-                default:
-                    $search = $searchProperty && $searchValue ? '&$search="'. $searchProperty . ':' . $searchValue . '"' : null;
-                    break;
-            }
-            // if search then append to query
-            //$search = $searchProperty && $searchValue ? '&$search="'. $searchProperty . ':' . $searchValue . '"' : null;
-            //$search= $searchProperty && $searchValue ? '&$filter='. $searchProperty . ' eq \'' . $searchValue . '\'' : null;
-            $endpoint = '/users';
-            $url = $endpoint . '?$count=true' . $topN . $search ;
-            # https://graph.microsoft.com/v1.0/users?$search="displayName:MyName"&$count=true&$orderBy=displayName&$select=id,displayName,surname,givenName,userPrincipalName,mail,businessPhones,onPremisesSamAccountName,employeeId,extension_e1fd504a055643d5b9d370b8b24b45ee_description,extension_e1fd504a055643d5b9d370b8b24b45ee_employeeNumber,extension_e1fd504a055643d5b9d370b8b24b45ee_mail
+        $top = $topN ? '&$top=' . (int) $topN : '';
+        $search = '';
+
+        switch ($searchProperty) {
+            case 'id':
+                if (!is_string($searchValue) || !\Illuminate\Support\Str::isUuid($searchValue)) {
+                    return collect();
+                }
+                $search = '&$filter=id eq \'' . $searchValue . "'";
+                break;
+            case 'email':
+                if (!$this->mailProperty) {
+                    return collect();
+                }
+                $searchProperty = $this->mailProperty;
+                $search = $searchProperty && $searchValue !== null
+                    ? '&$filter=' . $searchProperty . " eq '" . rawurlencode(str_replace("'", "''", (string) $searchValue)) . "'"
+                    : '';
+                break;
+            default:
+                if ($searchProperty && $searchValue !== null) {
+                    $search = '&$search="' . $searchProperty . ':' .
+                        str_replace('"', '\\"', (string) $searchValue) . '"';
+                }
+                break;
+        }
+
+        $endpoint = '/users?$count=true' . $top . $search . '&' . $this->allUserProperties;
+        $users = $graph
+            ->createCollectionRequest('GET', $endpoint)
+            ->addHeaders(['ConsistencyLevel' => 'eventual'])
+            ->execute();
+
+        $userCollection = collect();
+
+        $body = $users->getBody();
+
+        foreach (($body['value'] ?? []) as $userData) {
+            $userCollection->push(new \Microsoft\Graph\Model\User($userData));
+        }
+
+        while ($topN === null && ($url = $users->getNextLink())) {
             $users = $graph
-                ->createCollectionRequest("GET", $url . '&' . $this->allUserProperties)
-                ->addHeaders(["ConsistencyLevel" => "eventual"])
+                ->createCollectionRequest('GET', $url)
+                ->addHeaders(['ConsistencyLevel' => 'eventual'])
                 ->execute();
-                
-            $userCollection = collect([]);
-                
+
             $body = $users->getBody();
-            foreach ($body['value'] as $userData) {
+
+            foreach (($body['value'] ?? []) as $userData) {
                 $userCollection->push(new \Microsoft\Graph\Model\User($userData));
             }
-            if ($body['@odata.count'] == 0) {
-                return null;
+        }
+
+        if ($userCollection->isEmpty()) {
+            return collect();
+        }
+
+        $cleanupUsers = $userCollection->map(function ($user) use ($checkAdmin) {
+            $user = $this->cleanUserObject($user);
+
+            if ($checkAdmin) {
+                $roles = $this->getAssignedRoles($user->id);
+                $user->mensa_admin = (bool) ($roles['isAdmin'] ?? false);
             }
-            // if nextLink then loop
-            while ($url = $users->getNextLink()) {
-                $users = $graph
-                    ->createCollectionRequest("GET", $url)
-                    ->addHeaders(["ConsistencyLevel" => "eventual"])
-                    ->execute();
-                    $body = $users->getBody();
-                foreach ($body['value'] as $userData) {
-                    $userCollection->push(new \Microsoft\Graph\Model\User($userData));
-                }
-            }
-           
-            $cleanupUsers = $userCollection->map(function ($user) use($checkAdmin) {
-                $user =  $this->cleanUserObject($user);
-                if ($checkAdmin) {
-                    $roles = $this->getAssignedRoles($user->id);
-                    $user->mensa_admin = $roles['isAdmin'];
-                }
-                return $user;
-            }, $userCollection);
-            
-            $filteredUsers = $cleanupUsers->whereIn('id', $this->getAllAppUsers() );
-            
-            return $filteredUsers;
-        }
+
+            return $user;
+        });
+
+        $appUserIds = $this->getAllAppUsers() ?? [];
+
+        return $cleanupUsers->whereIn('id', $appUserIds)->values();
     }
 
+    private function getAzureInfoBy($field, $value)
+    {
+        $users = $this->getUsers(null, $field, $value, false);
 
-    private function getAzureInfoBy($field,
-        $value) {
-        return $this->getUsers(null,
-            $field,
-            $value,
-            False)->first();
+        return $users?->first();
     }
 
-    public function searchAzureUsers($name) {
-        if (!preg_match('/^[a-zA-Z0-9 _]+$/', $name)) {
-            return '';
+    public function searchAzureUsers($name)
+    {
+        $name = trim((string) $name);
+
+        if ($name === '' || !preg_match('/^[\p{L}\p{N} ._\'-]+$/u', $name)) {
+            return collect();
         }
-        $users = $this->getUsers(50, 'displayName', $name, False);
-        if (!empty($users)) {
-            return $users->map(function ($user) {
-                return [
-                    'name' => $user->name,
-                    'lidnummer' => $user->lidnummer,
-                    //'id' => $user->id
-                ];
-            }, $users);
-        }
+
+        return $this->getUsers(50, 'displayName', $name, false)
+            ->filter(fn ($user) => !empty($user->id) && !empty($user->name))
+            ->map(fn ($user) => ['id' => $user->id, 'name' => $user->name])
+            ->values();
     }
 
-    public function saveAzureUser($user) {
-        $dbUser = null;
-        try {
-            // We first check if we already have this user in our database
-            $dbUser = \App\Models\User::findOrFail($user->description);
-        } catch(\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            // If not, we create a new user
-            $dbUser = new \App\Models\User;
-            //$dbUser->id =  $user->id;
-            $dbUser->lidnummer = $user->lidnummer;
+    public function saveAzureUser($user)
+    {
+        if (empty($user->id) || empty($user->name)) {
+            return null;
         }
 
-        // We update all the information of the user
+        $dbUser = \App\Models\User::firstOrNew(['id' => $user->id]);
+
         $dbUser->name = $user->name;
         $dbUser->email = $user->email;
-        //$dbUser->phonenumber = $user->businessPhones; //temp offline
 
-        // Check if the user is a mensa admin
-        $checkUser = $this->getUsers(10, 'description', $user->description, $checkAdmin = true)->first();
-        $dbUser->mensa_admin = $checkUser->mensa_admin;
-        // Save it back to the database
+        $roles = $this->getAssignedRoles($user->id);
+        $dbUser->mensa_admin = (bool) ($roles['isAdmin'] ?? false);
         $dbUser->save();
 
-        // And return it so we can use it
         return $dbUser;
     }
 
@@ -178,123 +176,124 @@ class Application {
     }
 
 
-    public function getAllAppUsers() {
+    public function getAllAppUsers()
+    {
         $token = $this->getToken();
-        if ($token) {
-            $graph = new \Microsoft\Graph\Graph;
-            $graph
-            ->setApiVersion("beta")
+        if (!$token) {
+            return [];
+        }
+
+        $graph = new \Microsoft\Graph\Graph();
+        $graph
+            ->setApiVersion('beta')
             ->setAccessToken($token);
-            $servicePrincipalId = config('services.azure.serviceprincipal_id');
-            $appRoles = $this->getAppRoles($graph, $servicePrincipalId);
-            /*
-                appRoles from servicePrincipals/$servicePrincipalId: [{"value": "mensa.user",  "id": "GUID"},  {"value": "mensa.user",  "id": "GUID"}]
-            */
-            $roleAssignments = $this->getAppRoleAssignedTo($graph, $servicePrincipalId);
 
+        $servicePrincipalId = config('services.azure.serviceprincipal_id');
+        $roleAssignments = $this->getAppRoleAssignedTo($graph, $servicePrincipalId);
 
-            // Step 3: Iterate over the role assignments and collect users and groups
-            foreach ($roleAssignments as $assignment) {
-                $principalType = $assignment->getPrincipalType();
-                $principalId = $assignment->getPrincipalId();
-                if ($principalType === 'User') {
-                    // Add the user to the list
-                    $endpoint = '/users/' . $principalId .'?$count=true&' . $this->allUserProperties;
-                    $user = $graph->createRequest("GET", $endpoint)
-                    ->addHeaders(["ConsistencyLevel" => "eventual"])
+        $userList = [];
+        $groupList = [];
+
+        foreach ($roleAssignments ?? [] as $assignment) {
+            $principalType = $assignment->getPrincipalType();
+            $principalId = $assignment->getPrincipalId();
+
+            if ($principalType === 'User' && $principalId) {
+                $endpoint = '/users/' . $principalId . '?' . $this->allUserProperties;
+                $user = $graph->createRequest('GET', $endpoint)
+                    ->addHeaders(['ConsistencyLevel' => 'eventual'])
                     ->setReturnType(\Microsoft\Graph\Model\User::class)
                     ->execute();
-                    $userList[] = $this->cleanUserObject($user,'id');
-                } elseif ($principalType === 'Group') {
-                    // Add group ID to the group list for later fetching members
-                    $groupList[] = $principalId;
-                }
 
+                $userList[] = $this->cleanUserObject($user, 'id');
+            } elseif ($principalType === 'Group' && $principalId) {
+                $groupList[] = $principalId;
             }
-
-            // Step 4: Get all group members and add them to the user list
-            foreach ($groupList as $groupId) {
-                $groupMembers = $this->getGroupTransitiveMembers($graph, $groupId);
-                //$endpoint = '/groups/' . $groupId . '/members?$count=true&' . $this->allUserProperties;
-                //$groupMembers = $graph->createRequest("GET", $endpoint)
-                //->addHeaders(["ConsistencyLevel" => "eventual"])
-                //->setReturnType(\Microsoft\Graph\Model\User::class)
-                //->execute();
-                foreach ($groupMembers as $member) {
-                    $userList[] = $this->cleanUserObject($member,'id');
-                }
-            }
-            return $userList;
         }
+
+        foreach (array_unique($groupList) as $groupId) {
+            $groupMembers = $this->getGroupTransitiveMembers($graph, $groupId);
+
+            foreach ($groupMembers ?? [] as $member) {
+                $userList[] = $this->cleanUserObject($member, 'id');
+            }
+        }
+
+        return array_values(array_unique($userList));
     }
 
-    public function getAssignedRoles($userId) {
-        /*
-        Array
-        (
-            [isAdmin] =>
-            [isUser] => 1
-        )
-        */
+    public function getAssignedRoles($userId)
+    {
+        $userRoleAssignment = [
+            'isAdmin' => false,
+            'isUser' => false,
+        ];
+
+        if (!is_string($userId) || $userId === '') {
+            return $userRoleAssignment;
+        }
+
         $token = $this->getToken();
-        if ($token) {
-            $graph = new \Microsoft\Graph\Graph;
-            $graph
-            ->setApiVersion("beta")
+        if (!$token) {
+            return $userRoleAssignment;
+        }
+
+        $graph = new \Microsoft\Graph\Graph();
+        $graph
+            ->setApiVersion('beta')
             ->setAccessToken($token);
-            $servicePrincipalId = config('services.azure.serviceprincipal_id');
-            # AppRole should be cached.
-            $appRoles = $this->getAppRoles($graph, $servicePrincipalId);
-            /*
-                appRoles from servicePrincipals/$servicePrincipalId: [{"value": "mensa.user",  "id": "GUID"},  {"value": "mensa.user",  "id": "GUID"}]
-            */
-            $roleAssignments = $this->getAppRoleAssignedTo($graph, $servicePrincipalId); // "principalType": "Group",  "principalId":  "GUID", "appRoleId": "GUID"
-            $roleMappings = [];
-            foreach ($roleAssignments as $assignment) {
-                $principalId = $assignment->getProperties()['principalId'];
-                $roleId = $assignment->getProperties()['appRoleId'];
-                $principalType = $assignment->getProperties()['principalType'];
-                if ($principalType === 'Group') {
-                    $groupMembers = $this->getGroupTransitiveMembers($graph, $principalId, $userId);
-                    foreach ($groupMembers as $member) {
-                        $roleMappings[] = [
-                            'id' => $member->getProperties()['id'],
-                            'source' => $principalType,
-                            'role' => $this->findRoleById($appRoles, $roleId),
-                            'memberObject' => $member
-                        ];
-                    }
-                } elseif ($principalType === 'User') {
-                    if ($principalId === $userId) {
-                        $roleMappings[] = [
-                            'id' => $principalId,
-                            'source' => $principalType,
-                            'role' => $this->findRoleById($appRoles, $roleId),
-                            'memberObject' => null
-                        ];
-                    }
-                } else {
-                    return;
-                }
+
+        $servicePrincipalId = config('services.azure.serviceprincipal_id');
+        $appRoles = $this->getAppRoles($graph, $servicePrincipalId);
+        $roleAssignments = $this->getAppRoleAssignedTo($graph, $servicePrincipalId);
+
+        $assignedRoles = [];
+
+        foreach ($roleAssignments ?? [] as $assignment) {
+            $properties = $assignment->getProperties();
+            $principalId = $properties['principalId'] ?? null;
+            $roleId = $properties['appRoleId'] ?? null;
+            $principalType = $properties['principalType'] ?? null;
+            $role = $this->findRoleById($appRoles, $roleId);
+
+            if ($role === null) {
+                continue;
             }
-            //default value, not an user and not an admin
-            $userRoleAssignment = array(
-                "isAdmin" => false,
-                "isUser" => false
-            );
-            //check for each user assigned role if it matches the configured app role
-            foreach ($roleMappings as $assignedRole) {
-                switch ($assignedRole['role']) {
-                    case config('services.azure.role.admin'):
-                        $userRoleAssignment['isAdmin'] = true;
-                        $userRoleAssignment['isAdmin'] = true; //if someone is admin, then it is definitely an user..
-                        case config('services.azure.role.user'):
-                            $userRoleAssignment['isUser'] = true;
-                    }
+
+            if ($principalType === 'User' && is_string($principalId) && strcasecmp($principalId, (string) $userId) === 0) {
+                $assignedRoles[] = $role;
+                continue;
+            }
+
+            if ($principalType !== 'Group' || !$principalId) {
+                continue;
+            }
+
+            // Do not infer membership from a group response. Confirm the current
+            // user's object ID explicitly before applying the group's app role.
+            $groupMembers = $this->getGroupTransitiveMembers($graph, $principalId, $userId);
+            foreach ($groupMembers ?? [] as $member) {
+                if (strcasecmp((string) ($member->getProperties()['id'] ?? ''), (string) $userId) === 0) {
+                    $assignedRoles[] = $role;
+                    break;
                 }
-                return $userRoleAssignment;
             }
         }
+
+        $adminRole = config('services.azure.role.admin');
+        $userRole = config('services.azure.role.user');
+
+        foreach ($assignedRoles as $assignedRole) {
+            if (is_string($adminRole) && $adminRole !== '' && $assignedRole === $adminRole) {
+                $userRoleAssignment['isAdmin'] = true;
+                $userRoleAssignment['isUser'] = true;
+            } elseif (is_string($userRole) && $userRole !== '' && $assignedRole === $userRole) {
+                $userRoleAssignment['isUser'] = true;
+            }
+        }
+
+        return $userRoleAssignment;
+    }
 
         private function getAppRoles($graph, $servicePrincipalId) {
             # https://graph.microsoft.com/beta/servicePrincipals/${servicePrincipalId}?$select=appRoles
@@ -302,7 +301,6 @@ class Application {
         [allowedMemberTypes] => [
             "User
         ],
-        [description] =>
         [displayName] User,
         [id] => SOME_GUID
         [isEnabled] => true,
@@ -315,59 +313,74 @@ class Application {
             ->addHeaders(["Content-Type" => "application/json"])
             ->setReturnType(\Microsoft\Graph\Model\ServicePrincipal::class)
             ->execute();
-            $appRoles = $response->getProperties()['appRoles'];
+            $appRoles = $response->getProperties()['appRoles'] ?? [];
             $enabledAppRoles = array_filter($appRoles, function ($role) {
-                return $role['isEnabled'] === true;
+                return ($role['isEnabled'] ?? false) === true;
             });
             return $enabledAppRoles;
         }
 
-        private function getAppRoleAssignedTo($graph, $servicePrincipalId) {
-            # https://graph.microsoft.com/beta/servicePrincipals/${servicePrincipalId}/appRoleAssignedTo
-            /*
-        [id] => SOMEID,
-        [creationTimestamp] => 2021-03-20T18:06:09.6874997Z,
-        [appRoleId] => GUID_ROLE,
-        [principalDisplayName] => SOME_USER,
-        [principalId] => GUID_USER,
-        [principalType] => User,
-        [resourceDisplayName] => Mensa,
-        [resourceId] => GUID_APP,
-        */
-            $response = $graph->createRequest('GET', "/servicePrincipals/$servicePrincipalId/appRoleAssignedTo")
-            ->addHeaders(["Content-Type" => "application/json"])
-            ->setReturnType(\Microsoft\Graph\Model\AppRoleAssignment::class)
-            ->execute();
-            return $response;
+        private function getAppRoleAssignedTo($graph, $servicePrincipalId)
+        {
+            $endpoint = "/servicePrincipals/$servicePrincipalId/appRoleAssignedTo";
+            $response = $graph->createCollectionRequest('GET', $endpoint)->execute();
+            $assignments = collect();
+
+            do {
+                $body = $response->getBody();
+
+                foreach (($body['value'] ?? []) as $assignment) {
+                    $assignments->push(new \Microsoft\Graph\Model\AppRoleAssignment($assignment));
+                }
+
+                $url = $response->getNextLink();
+                if ($url) {
+                    $response = $graph->createCollectionRequest('GET', $url)->execute();
+                }
+            } while ($url);
+
+            return $assignments;
         }
 
-        private function getGroupTransitiveMembers($graph, $groupId, $UserId = null) {
-            # https://graph.microsoft.com/v1.0/groups/${groupId}/transitiveMembers
-            /*
-        [id] => "SOME_GUID",
-        [businessPhones] => ,
-        [displayName] => "",
-        [givenName] => "FirstName",
-        [jobTitle] => null,
-        [mail] => "USER_MAIL",
-        [mobilePhone] => null,
-        [officeLocation] => null,
-        [preferredLanguage] => null,
-        [surname] => "SOME_LASTNAME",
-        [userPrincipalName] => "USER_UPN"
-        */
-            $endpoint = "/groups/$groupId/transitiveMembers" . '?$count=true&' . $this->allUserProperties . ($UserId ? "&filter=id eq '" . $UserId . "'" : "");
-            $response = $graph->createRequest('GET', $endpoint)
-            ->addHeaders(["Content-Type" => "application/json"])
-            ->setReturnType(\Microsoft\Graph\Model\User::class)
-            ->execute();
-            return $response;
-        }
+        private function getGroupTransitiveMembers($graph, $groupId, $UserId = null)
+        {
+            $endpoint = "/groups/$groupId/transitiveMembers" .
+                '?$count=true&' . $this->allUserProperties .
+                ($UserId ? '&$filter=id eq \'' . $UserId . '\'' : '');
 
+            $response = $graph->createCollectionRequest('GET', $endpoint)
+                ->addHeaders([
+                    "Content-Type" => "application/json",
+                    "ConsistencyLevel" => "eventual",
+                ])
+                ->execute();
+
+            $members = collect();
+
+            do {
+                $body = $response->getBody();
+
+                foreach (($body['value'] ?? []) as $member) {
+                    $members->push(new \Microsoft\Graph\Model\User($member));
+                }
+
+                $url = $response->getNextLink();
+                if ($url) {
+                    $response = $graph->createCollectionRequest('GET', $url)
+                        ->addHeaders([
+                            "Content-Type" => "application/json",
+                            "ConsistencyLevel" => "eventual",
+                        ])
+                        ->execute();
+                }
+            } while ($url);
+
+            return $members;
+        }
 
         private function findRoleById($appRoles, $roleId) {
             foreach ($appRoles as $role) {
-                if ($role['id'] === $roleId) {
+                if (strcasecmp((string) $role['id'], (string) $roleId) === 0) {
                     return $role['value'];
                 }
             }
@@ -375,25 +388,18 @@ class Application {
         }
 
 
-    function cleanUserObject($userObj, $key = null) {
+    function cleanUserObject($userObj, $key = null)
+    {
+        $properties = $userObj->getProperties();
+
         $cleanObj = new \stdClass();
         $cleanObj->id = $userObj->getId();
         $cleanObj->name = $userObj->getDisplayName();
         $cleanObj->surname = $userObj->getSurname();
         $cleanObj->givenName = $userObj->getGivenName();
         $cleanObj->userPrincipalName = $userObj->getUserPrincipalName();
-        $cleanObj->email = $userObj->getMail();
-        $cleanObj->phonenumber = $userObj->getBusinessPhones()[0] ?? null;
-        $cleanObj->onPremisesSamAccountName = $userObj->getOnPremisesSamAccountName();
-        $cleanObj->employeeId = $userObj->getEmployeeId();
-        $cleanObj->email = $userObj->getProperties()[$this->mailProperty];
-        $cleanObj->description = $userObj->getProperties()[$this->descriptionProperty][0];
-        $cleanObj->lidnummer  = $userObj->getProperties()[$this->employeeNumberProperty] ?? null;
-        if ($key !== null) {
-            return $cleanObj->$key;
-        }
-        else {
-            return $cleanObj;
-             }
+        $cleanObj->email = $properties[$this->mailProperty] ?? $userObj->getMail();
+
+        return $key !== null ? ($cleanObj->$key ?? null) : $cleanObj;
     }
 }

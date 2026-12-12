@@ -6,15 +6,10 @@ use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
-            $table->string('lidnummer')->index();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email');
             $table->string('allergies')->nullable();
@@ -22,14 +17,9 @@ return new class extends Migration
             $table->boolean('mensa_admin')->default(false);
             $table->rememberToken();
             $table->timestamps();
-
-            $table->primary('lidnummer');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('users');

@@ -20,6 +20,7 @@ class MensaCookController extends Controller
 
     public function __construct(){
         $this->middleware('auth');
+        $this->middleware('IsOperator')->only(['edit', 'cancelMensa']);
     }
 
     public function showOverview(Request $request, $id){
@@ -44,8 +45,8 @@ class MensaCookController extends Controller
 
         $unconfirmedUsers = $mensa->users()->onlyTrashed()->distinct()
             ->where('confirmed', '0')
-            ->whereNotIn('lidnummer', $mensa->users()->get(['lidnummer'])->map(function($el){ return $el->lidnummer; }))
-            ->get(['lidnummer', 'mensa_id']);
+            ->whereNotIn('user_id', $mensa->users()->get(['user_id'])->pluck('user_id'))
+            ->get(['user_id', 'mensa_id']);
 
 
         $staffIds = $mensa->staff()->map(function($item){
@@ -71,10 +72,18 @@ class MensaCookController extends Controller
         return view('mensae.signins', compact('mensa', 'users'));
     }
 
-    public function edit(Request $request, $id = null){
+    public function edit(Request $request, $id = null)
+    {
+        $user = Auth::user();
+        $isAdmin = (bool) $user->mensa_admin;
+        $isOperator = $isAdmin || (bool) $user->service_user;
+
+        if (!$isOperator || ($id === null && !$isAdmin)) {
+            abort(403);
+        }
+
         try {
-            if($id != null){
-                /* @var $mensa Mensa */
+            if ($id !== null) {
                 $mensa = Mensa::findOrFail($id);
             } else {
                 $mensa = new Mensa();
@@ -84,144 +93,129 @@ class MensaCookController extends Controller
                 $mensa->date = Carbon::today()->setTimeFromTimeString(config('mensa.default.start_time'));
                 $mensa->closing_time = Carbon::today()->setTimeFromTimeString(config('mensa.default.closing_time'));
             }
-        } catch(ModelNotFoundException $e){
+        } catch (ModelNotFoundException $e) {
             return redirect(route('home'))->with('error', 'Mensa niet gevonden.');
         }
 
-        if($mensa->closed){
-            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Deze mensa is al gesloten!');
+        if ($mensa->closed) {
+            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))
+                ->with('error', 'Deze mensa is al gesloten!');
         }
 
-        if($request->isMethod('get')){
+        if ($request->isMethod('get')) {
             return view('mensae.editmensa', compact('mensa'));
         }
 
-        $request->validate([
-            'title' => 'required|max:191',
-            'date' => 'required|date',
-            'closing_time' => 'required|date|before:date',
-            'max_users' => 'required|numeric|between:0,999',
+        $rules = [
+            'max_users' => 'required|integer|between:1,999|min:' . $mensa->users()->count(),
             'price.0.price' => 'required|numeric|between:0,99',
-            'price.*.description' => 'max:191',
-            'price.*.price' => 'numeric|between:0,99',
-            'price.*.id' => 'exists:mensa_extra_options',
-            'menu.*.id' => 'exists:menu_items',
-            'menu.*.order' => 'numeric',
-            'menu.*.text' => 'max:191'
-        ]);
+        ];
 
+        if ($isAdmin) {
+            $rules += [
+                'title' => 'required|max:191',
+                'date' => 'required|date',
+                'closing_time' => 'required|date|before:date',
+                'price.*.description' => 'nullable|max:191',
+                'price.*.price' => 'nullable|numeric|between:0,99',
+                'price.*.id' => 'nullable|exists:mensa_extra_options,id',
+                'menu.*.id' => 'nullable|exists:menu_items,id',
+                'menu.*.order' => 'nullable|numeric',
+                'menu.*.text' => 'nullable|max:191',
+            ];
+        }
 
-        $mensa->title = $request->input('title');
+        $request->validate($rules);
 
-        if(Auth::user()->mensa_admin) {
-            $mensa->date = date(new Carbon($request->input('date')));
-            $mensa->closing_time = date(new Carbon($request->input('closing_time')));
-            $mensa->price = $request->input('price.0.price');
-            $mensa->max_users = $request->input('max_users');
-            $notify = false;
-            if ($mensa->price != $request->input('price.0.price')) {
-                $notify = true;
-            }
+        $oldPrice = (float) $mensa->price;
+        $newPrice = (float) $request->input('price.0.price');
+        $notify = $oldPrice !== $newPrice;
 
-            // If this is a new mensa, we first check if there doesn't already exist one on this day
-            if ($mensa->id == null) {
+        if ($isAdmin) {
+            $mensa->title = $request->input('title');
+            $mensa->date = Carbon::parse($request->input('date'));
+            $mensa->closing_time = Carbon::parse($request->input('closing_time'));
+
+            if ($mensa->id === null) {
                 $count = Mensa::whereBetween('date', [
-                    (new Carbon($request->input('date')))->startOfDay(),
-                    (new Carbon($request->input('date')))->endOfDay()
+                    Carbon::parse($request->input('date'))->startOfDay(),
+                    Carbon::parse($request->input('date'))->endOfDay(),
                 ])->count();
+
                 if ($count > 0) {
                     return redirect(route('home'))->with('error', 'Er bestaat al een mensa op die dag!');
                 }
             }
         }
 
-        $mensa->save(); // Save it already to retrieve the mensas ID
+        // Operators may change this dinner's price and capacity. They cannot
+        // change the default values, menu, title, date, or closing time.
+        $mensa->price = $newPrice;
+        $mensa->max_users = (int) $request->input('max_users');
+        $mensa->save();
 
-        // Log the editing of the mensa
         $this->log($mensa, 'Mensa gewijzigd');
 
+        if ($isAdmin) {
+            $syncIds = [];
+            $prices = $request->input('price', []);
 
-        if(Auth::user()->mensa_admin) {
-            // We want to remove all extra options that haven't been provided in the request
-            $syncIds = array();
-
-            $prices = $request->all('price')['price'];
-            for ($i = 1; $i < count($prices); $i++) {
-                if (empty($prices[$i]['description']))
+            foreach (array_slice($prices, 1) as $priceData) {
+                if (empty($priceData['description'])) {
                     continue;
+                }
 
-                if (isset($prices[$i]['id'])) {
-                    $mensaPrice = MensaExtraOption::find($prices[$i]['id']);
-                    if($mensa->id !== $mensaPrice->mensa->id){
-                        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Whoops! Er ging iets fout.');
-                    }
+                if (!empty($priceData['id'])) {
+                    $mensaPrice = $mensa->extraOptions()->findOrFail($priceData['id']);
                 } else {
                     $mensaPrice = new MensaExtraOption();
                 }
 
-                if ($mensaPrice->price != $prices[$i]['price']) {
+                if ((float) $mensaPrice->price !== (float) $priceData['price']) {
                     $notify = true;
                 }
 
-                $mensaPrice->description = $prices[$i]['description'];
-                $mensaPrice->price = $prices[$i]['price'];
+                $mensaPrice->description = $priceData['description'];
+                $mensaPrice->price = $priceData['price'];
                 $mensaPrice->mensa()->associate($mensa);
-
                 $mensaPrice->save();
-
-                // Add the mensaPrice to the syncIds so it won't be deleted!
                 $syncIds[] = $mensaPrice->id;
             }
 
-            // Delete all extra options that aren't included anymore
             $mensa->extraOptions()->whereNotIn('id', $syncIds)->delete();
 
-            // If the price has changed we want to notify everyone that signed in
-            if ($notify) {
-                foreach ($mensa->users as $user) {
-                    if ($user->user->email == null)
-                        continue;
-
-                    Mail::to($user->user)->send(new MensaPriceChanged($user));
-                }
-            }
-        }
-
-        // Here we do menu stuff
-        // We want to remove all menu items that haven't been provided in the request
-        $syncIds = array();
-
-        $menu = $request->all('menu')['menu'];
-        if($menu != null) {
-            for ($i = 0; $i < count($menu); $i++) {
-                if (empty($menu[$i]['text']))
+            $menuSyncIds = [];
+            foreach ($request->input('menu', []) as $menuData) {
+                if (empty($menuData['text'])) {
                     continue;
+                }
 
-                if (isset($menu[$i]['id'])) {
-                    $menuItem = MenuItem::find($menu[$i]['id']);
-                    if ($mensa->id != $menuItem->mensa->id) {
-                        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Whoops! Er ging iets fout.');
-                    }
+                if (!empty($menuData['id'])) {
+                    $menuItem = $mensa->menuItems()->findOrFail($menuData['id']);
                 } else {
                     $menuItem = new MenuItem();
                 }
 
-                $menuItem->text = $menu[$i]['text'];
-                $menuItem->order = $menu[$i]['order'];
+                $menuItem->text = $menuData['text'];
+                $menuItem->order = $menuData['order'] ?? 0;
                 $menuItem->mensa()->associate($mensa);
-
                 $menuItem->save();
+                $menuSyncIds[] = $menuItem->id;
+            }
 
-                // Add the mensaPrice to the syncIds so it won't be deleted!
-                $syncIds[] = $menuItem->id;
+            $mensa->menuItems()->whereNotIn('id', $menuSyncIds)->delete();
+        }
+
+        if ($notify) {
+            foreach ($mensa->users as $mensaUser) {
+                if ($mensaUser->user->email) {
+                    Mail::to($mensaUser->user)->send(new MensaPriceChanged($mensaUser));
+                }
             }
         }
 
-        // Delete all menu options that aren't included anymore
-        $mensa->menuItems()->whereNotIn('id', $syncIds)->delete();
-
-
-        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa aangemaakt/gewijzigd!');
+        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))
+            ->with('info', 'Mensa aangemaakt/gewijzigd!');
     }
 
     public function cancelMensa(Request $request, $mensaId){
