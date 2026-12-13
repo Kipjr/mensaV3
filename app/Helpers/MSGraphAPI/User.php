@@ -1,12 +1,9 @@
 <?php
+
 namespace App\Helpers\MSGraphAPI;
 
-
-use Microsoft\Graph\Graph;
-use GuzzleHttp;
-use Illuminate\Support\Str;
-
-class User {
+class User
+{
     public $id;
     public $displayName;
     public $surname;
@@ -16,39 +13,25 @@ class User {
     public $isAdmin;
     public $isUser;
 
-    public function __construct()
+    public function getUserInfo($token): void
     {
-
-    }
-
-    public function getUserInfo($token)
-    {
-        if (!$token) {
-            return;
+        if (!is_string($token) || $token === '') {
+            throw new \InvalidArgumentException('A Microsoft Graph access token is required.');
         }
 
-        $extensionAppId = Str::remove('-', config('services.azure.extension_app_id'));
+        $extensionAppId = str_replace('-', '', (string) config('services.azure.extension_app_id'));
         $mailProperty = 'extension_' . $extensionAppId . '_mail';
 
-        $graph = new Graph();
-        $graph->setApiVersion('beta');
-        $graph->setAccessToken($token);
-
-        $endpoint = '/me';
-        $url = $endpoint . '?$select=id,displayName,mail,' . $mailProperty;
-
-        $request = $graph->createRequest('GET', $url)
-            ->addHeaders(['ConsistencyLevel' => 'eventual'])
-            ->execute();
-        $content = $request->getBody();
+        $graph = new GraphClient($token);
+        $content = $graph->get('/me', [
+            '$select' => 'id,displayName,surname,givenName,userPrincipalName,mail,' . $mailProperty,
+        ]);
 
         $this->id = $content['id'] ?? null;
         $this->displayName = $content['displayName'] ?? null;
         $this->surname = $content['surname'] ?? null;
         $this->givenName = $content['givenName'] ?? null;
         $this->userPrincipalName = $content['userPrincipalName'] ?? null;
-
         $this->email = $content[$mailProperty] ?? $content['mail'] ?? null;
     }
-
 }
