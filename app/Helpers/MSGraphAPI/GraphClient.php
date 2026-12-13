@@ -37,6 +37,12 @@ class GraphClient
             $options['query'] = $query;
         }
 
+        // A leading slash makes Guzzle discard the /v1.0/ base path.
+        // Keep absolute @odata.nextLink URLs unchanged.
+        if (!preg_match('#^https?://#i', $path)) {
+            $path = ltrim($path, '/');
+        }
+
         $response = $this->http->get($path, $options);
 
         $body = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
