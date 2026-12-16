@@ -51,9 +51,6 @@
                         @auth
                             <li><a href="{{ route('statistics.index') }}">Statistieken</a></li>
                         @endauth
-                        @auth
-                            <li><a href="{{ route('statistics.index') }}">Statistieken</a></li>
-                        @endauth
                     </ul>
 
                     <!-- Right Side Of Navbar -->
