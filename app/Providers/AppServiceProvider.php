@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\MensaSettingService;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -16,6 +17,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+        try {
+            if (Schema::hasTable('mensa_settings')) {
+                app(MensaSettingService::class)->apply();
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
         \URL::forceScheme('https');
         setlocale(LC_TIME, "nl_NL");
 

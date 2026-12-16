@@ -7,7 +7,7 @@
         </div>
     @endif
 
-    <div class="alert alert-{{ $payingUsers >= config('mensa.minimum.paying_signins') ? 'success':'danger' }}">
+    <div class="alert alert-{{ $payingUsers >= $mensa->settingValue('minimum.paying_signins') ? 'success':'danger' }}">
         Er {{ ($users!=1)?'zijn':'is' }} in totaal {{ $users }} eter{{ ($users!=1)?'s':'' }}
         waarvan {{ $intros }} introduc&eacute;{{ ($intros != 1)?'s':'' }}.<br />
         {{ $vegetarians }} hiervan {{ ($vegetarians == 1)?'is':'zijn' }} vegetarisch.
@@ -15,7 +15,7 @@
         <br />
         @if($payingUsers < config('mensa.minimum.paying_signins'))
             Minimaal {{ config('mensa.minimum.paying_signins') }} (betalende) gasten zijn nodig om de mensa mogelijk te maken. Op dit moment {{ $payingUsers==1?'is':'zijn' }} het er {{ $payingUsers }}.
-        @elseif($dishwashers > 1 || $payingUsers < config('mensa.minimum.second_dishwasher'))
+        @elseif($dishwashers > 1 || $payingUsers < $mensa->settingValue('minimum.second_dishwasher'))
             Het budget bedraagt &euro;{{ number_format($budget, 2) }}.
         @else
             Het budget bedraagt &euro;{{ number_format($budget, 2) }}.
@@ -58,7 +58,7 @@
         @else
             Er is {{ $cooks }} koker.
         @endif
-        Huidig maximum: {{ ($payingUsers < config('mensa.minimum.second_cook')) ? 1 : 2 }}
+        Huidig maximum: {{ ($payingUsers < $mensa->settingValue('minimum.second_cook')) ? 1 : 2 }}
     </div>
 
 

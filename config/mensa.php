@@ -3,7 +3,7 @@
 return [
     'default' => [
         'name' => env('MENSA_DEFAULT_NAME', ''),
-        'price' => env('MENSA_DEFAULT_PRICE', 3.50),
+        'price' => env('MENSA_DEFAULT_PRICE', 4.50),
         'max_users' => env('MENSA_DEFAULT_MAX_USERS', 42),
         'start_time' => env('MENSA_DEFAULT_START_TIME', '18:30'),
         'closing_time' => env('MENSA_DEFAULT_CLOSING_TIME', '16:00'),
@@ -37,7 +37,7 @@ return [
             'split_1_per_x_guests' => env('MENSA_CONSUMPTIONS_DISHWASHER_SPLIT_1_PER_X_GUESTS', 6),
             'max' => env('MENSA_CONSUMPTIONS_DISHWASHER_MAX', 6),
         ],
-        'price' => env('MENSA_CONSUMPTIONS_PRICE'),
+        'price' => env('MENSA_CONSUMPTIONS_PRICE', 1.00),
     ],
 
     'url' => [
