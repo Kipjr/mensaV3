@@ -15,7 +15,7 @@
                             <div class="input-group">
                                 <input class="form-control" id="{{ $key }}" name="settings[{{ $key }}]"
                                     type="{{ in_array($setting['type'], ['number', 'integer', 'time', 'email']) ? ($setting['type'] === 'integer' ? 'number' : $setting['type']) : 'text' }}"
-                                    value="{{ old('settings.'.$key, $setting['value']) }}"
+                                    value="{{ $setting['type'] === 'secret' ? '' : old('settings.'.$key, $setting['value']) }}"
                                     @if($setting['type'] === 'integer') step="1" min="0" @elseif($setting['type'] === 'number') step="0.01" min="0" @endif
                                     @if($setting['type'] === 'secret') placeholder="Leeg laten om huidige waarde te behouden" autocomplete="new-password" @endif>
                                 <span class="input-group-addon" title="@foreach($setting['history'] as $entry){{ $entry['time']->format('Y-m-d H:i:s') }} — {{ $entry['user'] }} — {{ $entry['old'] }} → {{ $entry['value'] }}&#10;@endforeach">i</span>
