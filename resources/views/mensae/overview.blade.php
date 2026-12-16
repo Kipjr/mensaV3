@@ -63,7 +63,7 @@
         @else
             Er is {{ $cooks }} koker.
         @endif
-        Huidig maximum: {{ ($payingUsers < $mensa->settingValue('minimum.second_cook')) ? 1 : 2 }}
+        Huidig maximum: {{ $mensa->maxCooks() }}
     </div>
 
 

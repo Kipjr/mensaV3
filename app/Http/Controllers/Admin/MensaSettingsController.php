@@ -53,7 +53,7 @@ class MensaSettingsController extends Controller
         $rules = [];
         foreach ($definitions as $key => $definition) {
             $rules['settings.' . $key] = match ($definition['type']) {
-                'integer' => 'required|integer|min:0|max:100000',
+                'integer' => in_array($key, ['MENSA_DEFAULT_MAX_USERS', 'MENSA_MINIMUM_PAYING_SIGNINS', 'MENSA_CONSUMPTIONS_COOK_1_PER_X_GUESTS', 'MENSA_CONSUMPTIONS_DISHWASHER_SPLIT_1_PER_X_GUESTS'], true) ? 'required|integer|min:1|max:100000' : 'required|integer|min:0|max:100000',
                 'number' => 'required|numeric|min:0|max:100000',
                 'time' => 'required|date_format:H:i',
                 'email' => 'nullable|email|max:191',

@@ -2,7 +2,7 @@
 
 return [
     'default' => [
-        'name' => env('MENSA_DEFAULT_NAME', ''),
+        'name' => env('MENSA_DEFAULT_NAME', 'Mensa met betaalde afwas'),
         'price' => env('MENSA_DEFAULT_PRICE', 4.50),
         'max_users' => env('MENSA_DEFAULT_MAX_USERS', 42),
         'start_time' => env('MENSA_DEFAULT_START_TIME', '18:30'),
@@ -59,7 +59,7 @@ return [
         ],
         'whitelisted_ips' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('MENSA_ACCOUNT_WHITELIST_IPS', ''))
+            explode(',', (string) env('MENSA_ACCOUNT_WHITELIST_IPS', '127.0.0.1'))
         ))),
     ],
 
