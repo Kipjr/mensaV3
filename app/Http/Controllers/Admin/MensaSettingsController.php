@@ -31,6 +31,7 @@ class MensaSettingsController extends Controller
                 return [
                     'time' => $item->created_at,
                     'user' => $item->user->name ?? 'Systeem',
+                    'old' => $item->is_encrypted ? '********' : ($item->old_value ?? ''),
                     'value' => $item->is_encrypted ? '********' : $item->new_value,
                 ];
             });
@@ -38,7 +39,12 @@ class MensaSettingsController extends Controller
         unset($definition);
 
         $groups = collect($definitions)->groupBy('group');
-        return view('admin.mensa-settings', compact('groups'));
+        $minimumGuests = (int) config('mensa.minimum.paying_signins');
+        $netContribution = (float) config('mensa.default.price') - (float) config('mensa.price_reduction.kitchen') - (float) config('mensa.price_reduction.dishwasher');
+        $cookConsumptions = min((int) config('mensa.consumptions.cook.base') + (int) floor($minimumGuests / max((int) config('mensa.consumptions.cook.1_per_x_guests'), 1)), (int) config('mensa.consumptions.cook.max'));
+        $dishwasherConsumptions = min((int) config('mensa.consumptions.dishwasher.base') + (int) floor(floor($minimumGuests / max((int) config('mensa.consumptions.dishwasher.split_1_per_x_guests'), 1)) / 1), (int) config('mensa.consumptions.dishwasher.max'));
+        $calculation = compact('minimumGuests', 'netContribution', 'cookConsumptions', 'dishwasherConsumptions');
+        return view('admin.mensa-settings', compact('groups', 'calculation'));
     }
 
     public function update(Request $request, MensaSettingService $service)

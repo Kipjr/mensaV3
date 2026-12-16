@@ -100,7 +100,7 @@ class MensaSettingService
     public function displayValue(MensaSetting $setting): string
     {
         if ($setting->is_encrypted) {
-            return $setting->value === '' ? '' : '********';
+            return '';
         }
 
         return (string) $setting->value;

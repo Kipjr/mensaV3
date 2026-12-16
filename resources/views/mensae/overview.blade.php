@@ -16,7 +16,8 @@
         @if($payingUsers < config('mensa.minimum.paying_signins'))
             Minimaal {{ config('mensa.minimum.paying_signins') }} (betalende) gasten zijn nodig om de mensa mogelijk te maken. Op dit moment {{ $payingUsers==1?'is':'zijn' }} het er {{ $payingUsers }}.
         @elseif($dishwashers > 1 || $payingUsers < $mensa->settingValue('minimum.second_dishwasher'))
-            Het budget bedraagt &euro;{{ number_format($budget, 2) }}.
+            Het budget bedraagt &euro;{{ number_format($budget, 2) }}.<br />
+            Netto bijdrage per betalende gast: &euro;{{ number_format($netPricePerPayingUser, 2) }}.
         @else
             Het budget bedraagt &euro;{{ number_format($budget, 2) }}.
             Wanneer er geen tweede afwasser gekozen wordt,
@@ -52,6 +53,10 @@
             @endforeach
         </div>
     @endif
+    <div class="alert alert-info">
+        Totaal aantal consumpties voor deze mensa: {{ $totalConsumptions }}.
+    </div>
+
     <div class="alert alert-{{ $cooks ? 'success' : 'danger' }}">
         @if($cooks != 1)
             Er zijn {{ $cooks }} kokers.
