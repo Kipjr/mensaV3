@@ -21,7 +21,9 @@ class StatisticsController extends Controller
             'consumptions' => 0,
         ];
         foreach ($registrations as $registration) {
-            $charged = (float) $registration->mensa->price + (float) $registration->extraOptions->sum('price');
+            $charged = $registration->isStaff()
+                ? 0.0
+                : (float) $registration->mensa->price + (float) $registration->extraOptions->sum('price');
             $paid = (float) $registration->paid;
             $personal['charged'] += $charged;
             $personal['paid'] += $paid;
@@ -47,7 +49,9 @@ class StatisticsController extends Controller
         $total = ['charged' => 0.0, 'paid' => 0.0, 'outstanding' => 0.0];
         $byDinner = [];
         foreach ($registrations as $registration) {
-            $charged = (float) $registration->mensa->price + (float) $registration->extraOptions->sum('price');
+            $charged = $registration->isStaff()
+                ? 0.0
+                : (float) $registration->mensa->price + (float) $registration->extraOptions->sum('price');
             $paid = (float) $registration->paid;
             $total['charged'] += $charged;
             $total['paid'] += $paid;
