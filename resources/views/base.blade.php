@@ -48,6 +48,9 @@
                             <li><a href="{{ route('mensa.create') }}">Mensa aanmaken</a></li>
                         @endadmin
                         <li><a href="{{ route('faq') }}">FAQ</a></li>
+                        @auth
+                            <li><a href="{{ route('statistics.index') }}">Statistieken</a></li>
+                        @endauth
                     </ul>
 
                     <!-- Right Side Of Navbar -->
