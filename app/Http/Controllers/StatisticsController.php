@@ -28,11 +28,13 @@ class StatisticsController extends Controller
             $personal['outstanding'] += max($charged - $paid, 0);
             $personal['consumptions'] += (int) $registration->consumptions();
         }
+        $publicDinnerCount = Mensa::count();
+        $publicRegistrationCount = MensaUser::count();
         $public = [
-            'dinners' => Mensa::count(),
-            'registrations' => MensaUser::count(),
+            'dinners' => $publicDinnerCount,
+            'registrations' => $publicRegistrationCount,
             'vegetarian_registrations' => MensaUser::where('vegetarian', true)->count(),
-            'average_attendance' => round((float) MensaUser::selectRaw('COUNT(*) / NULLIF(COUNT(DISTINCT mensa_id), 0) as average')->value('average'), 1),
+            'average_attendance' => $publicDinnerCount > 0 ? round($publicRegistrationCount / $publicDinnerCount, 1) : 0,
             'cook_registrations' => MensaUser::where('cooks', true)->count(),
             'dishwasher_registrations' => MensaUser::where('dishwasher', true)->count(),
         ];
