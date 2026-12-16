@@ -13,8 +13,8 @@
         {{ $vegetarians }} hiervan {{ ($vegetarians == 1)?'is':'zijn' }} vegetarisch.
 
         <br />
-        @if($payingUsers < config('mensa.minimum.paying_signins'))
-            Minimaal {{ config('mensa.minimum.paying_signins') }} (betalende) gasten zijn nodig om de mensa mogelijk te maken. Op dit moment {{ $payingUsers==1?'is':'zijn' }} het er {{ $payingUsers }}.
+        @if($payingUsers < $mensa->settingValue('minimum.paying_signins'))
+            Minimaal {{ $mensa->settingValue('minimum.paying_signins') }} (betalende) gasten zijn nodig om de mensa mogelijk te maken. Op dit moment {{ $payingUsers==1?'is':'zijn' }} het er {{ $payingUsers }}.
         @elseif($dishwashers > 1 || $payingUsers < $mensa->settingValue('minimum.second_dishwasher'))
             Het budget bedraagt &euro;{{ number_format($budget, 2) }}.<br />
             Netto bijdrage per betalende gast: &euro;{{ number_format($netPricePerPayingUser, 2) }}.
@@ -25,7 +25,7 @@
         @endif
 
 
-        @if($mensa->extraOptions->count() > 0 && $payingUsers >= config('mensa.minimum.paying_signins'))
+        @if($mensa->extraOptions->count() > 0 && $payingUsers >= $mensa->settingValue('minimum.paying_signins'))
             <br /><br />
             <i>De hieronder genoemde prijzen zijn slechts een <u>indicatie</u> om je een idee te geven wat je budget is per optie!</i>
             @foreach($mensa->extraOptions as $extraOption)
@@ -35,10 +35,10 @@
                 (budget van &euro;{{ number_format($extraOption->users()->whereNotIn('id', $staffIds)->count() * $extraOption->price, 2) }})
             @endforeach
             <br />
-            @if($dishwashers > 1 || $payingUsers < config('mensa.minimum.second_dishwasher'))
+            @if($dishwashers > 1 || $payingUsers < $mensa->settingValue('minimum.second_dishwasher'))
                 Dan is er nog &euro;{{ number_format($mensa->defaultBudget(), 2) }} over voor de rest.
             @else
-                Dan is er nog &euro;{{ number_format($mensa->defaultBudget() - ($mensa->price - config('mensa.price_reduction.kitchen')), 2) }} over voor de rest.
+                Dan is er nog &euro;{{ number_format($mensa->defaultBudget() - ($mensa->price - $mensa->settingValue('price_reduction.kitchen')), 2) }} over voor de rest.
                 <i><small>(mits er geen tweede afwasser wordt gekozen)</small></i>
             @endif
         @endif
@@ -73,6 +73,6 @@
         @else
             Er is {{ $dishwashers }} afwasser.
         @endif
-        Huidig maximum: {{ ($payingUsers < config('mensa.minimum.second_dishwasher')) ? 1 : 2 }}
+        Huidig maximum: {{ $mensa->maxDishwashers() }}
     </div>
 @endsection
