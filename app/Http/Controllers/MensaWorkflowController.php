@@ -38,6 +38,17 @@ class MensaWorkflowController extends Controller
         return view('mensae.public', compact('mensa'));
     }
 
+    public function mySignups(int $mensaId)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $registrations = MensaUser::where('mensa_id', $mensa->id)
+            ->where('user_id', Auth::id())
+            ->orderBy('is_intro')
+            ->get();
+
+        return view('mensae.my-signups', compact('mensa', 'registrations'));
+    }
+
     public function calendar(string $publicId)
     {
         $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
