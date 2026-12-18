@@ -13,6 +13,7 @@ class Mensa extends Model
         'date' => 'datetime',
         'closing_time' => 'datetime',
         'cancelled' => 'boolean',
+        'all_day' => 'boolean',
         'cancelled_at' => 'datetime',
         'visible_until' => 'datetime',
         'archived_at' => 'datetime',
@@ -36,7 +37,7 @@ class Mensa extends Model
         $start = $this->date->copy();
         $end = $start->copy()->addMinutes(90);
         $timezone = config('app.timezone', 'UTC');
-        $dates = $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
+        $dates = $this->all_day\n            ? $start->format('Ymd') . '/' . $start->copy()->addDay()->format('Ymd')\n            : $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
         $details = trim(($this->description ?? '') . "
 " . route('mensa.public', ['publicId' => $this->public_id]));
 
