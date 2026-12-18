@@ -349,7 +349,7 @@ class SigninController extends Controller
             $this->log($mensa, 'De inschrijving van ' . $mensaUser->user->name . ' is aangepast.');
         }
 
-        \\App\\Support\\Audit::record($isNewRegistration ? 'mensa.signup.created' : 'mensa.signup.updated', $mensaUser, [], [
+        \App\Support\Audit::record($isNewRegistration ? 'mensa.signup.created' : 'mensa.signup.updated', $mensaUser, [], [
             'confirmed' => (bool) $mensaUser->confirmed,
             'is_intro' => (bool) $mensaUser->is_intro,
             'cooks' => (bool) $mensaUser->cooks,
