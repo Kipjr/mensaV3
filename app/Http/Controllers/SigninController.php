@@ -419,6 +419,8 @@ class SigninController extends Controller
             return redirect(route('home'))->with('error', 'Deze mensa is gesloten en je kan je hiervoor dus niet meer uitschrijven.');
         }
 
+        \App\Support\Audit::record('mensa.signup.deleted', $mensaUser, ['deleted' => false], ['deleted' => true], ['mensa_id' => $mensa->id]);
+
         // This is just a soft-delete. This is because we might need to retrieve information later.
         DB::transaction(function () use ($mensaUser) {
             MensaUser::where('mensa_id', $mensaUser->mensa_id)
