@@ -50,7 +50,7 @@ class MensaAdminController extends MensaCookController
         }
 
         $logs = $mensa->logs()->orderBy('created_at', 'DESC')->get();
-        $auditLogs = \\App\\Models\\AuditLog::with('actor')
+        $auditLogs = \App\Models\AuditLog::with('actor')
             ->where('subject_type', Mensa::class)
             ->where('subject_id', (string) $mensa->id)
             ->latest('created_at')
@@ -188,7 +188,7 @@ class MensaAdminController extends MensaCookController
         $mensa->closed_budget_snapshot = $mensa->budget();
         $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
-        \\App\\Support\\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+        \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
             'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
             'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
         ]);
@@ -253,7 +253,7 @@ class MensaAdminController extends MensaCookController
         $mensa->closed_budget_snapshot = $mensa->budget();
         $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
-        \\App\\Support\\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+        \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
             'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
             'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
         ]);
