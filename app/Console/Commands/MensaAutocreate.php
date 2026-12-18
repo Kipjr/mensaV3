@@ -39,8 +39,7 @@ class MensaAutocreate extends Command
      */
     public function handle()
     {
-        // We want to create a mensa 3 weeks from now. We do this every day (Except weekends)
-        // To do that we need to check
+        // The scheduler runs this once per week and creates the dinner three weeks ahead.
         $count = Mensa::whereBetween('date', [Carbon::today()->addWeeks(3), Carbon::today()->addWeeks(3)->addDay()])->count();
         if($count < 1){
             $this->info('No mensas found three weeks from now, creating...');
