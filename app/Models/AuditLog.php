@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class AuditLog extends Model
 {
@@ -19,6 +20,11 @@ class AuditLog extends Model
         'metadata' => 'array',
         'created_at' => 'datetime',
     ];
+
+    public function subject(): MorphTo
+    {
+        return $this->morphTo();
+    }
 
     public function actor()
     {
