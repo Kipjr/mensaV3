@@ -56,6 +56,15 @@ return new class extends Migration
                 DB::table('mensas')->where('id', $mensa->id)->update(['public_id' => (string) Illuminate\Support\Str::uuid()]);
             }
         });
+
+        // Previous cancellations used max_users = 0. Convert those rows to the
+        // explicit cancellation state and hide them because their old delay elapsed.
+        DB::table('mensas')->where('max_users', 0)->update([
+            'cancelled' => true,
+            'cancelled_at' => now(),
+            'visible_until' => now(),
+            'archived_at' => now(),
+        ]);
     }
 
     public function down(): void
