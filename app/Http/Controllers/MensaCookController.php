@@ -162,7 +162,7 @@ class MensaCookController extends Controller
         $mensa->save();
 
         $this->log($mensa, 'Mensa gewijzigd');
-        \\App\\Support\\Audit::record($beforeMensa === [] ? 'mensa.created' : 'mensa.updated', $mensa, $beforeMensa, [
+        \App\Support\Audit::record($beforeMensa === [] ? 'mensa.created' : 'mensa.updated', $mensa, $beforeMensa, [
             'title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time,
             'max_users' => $mensa->max_users, 'price' => $mensa->price,
             'food_options' => $mensa->food_options, 'location' => $mensa->location,
