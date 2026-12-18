@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Models\\Mensa;
-use App\\Models\\MensaSetting;
-use App\\Support\\Audit;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\Mail;
+use App\Models\Mensa;
+use App\Models\MensaSetting;
+use App\Support\Audit;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Mail;
 
 class ProcessMensaLifecycle extends Command
 {
