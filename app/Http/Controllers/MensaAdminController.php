@@ -51,8 +51,12 @@ class MensaAdminController extends MensaCookController
 
         $logs = $mensa->logs()->orderBy('created_at', 'DESC')->get();
         $auditLogs = \App\Models\AuditLog::with('actor')
-            ->where('subject_type', Mensa::class)
-            ->where('subject_id', (string) $mensa->id)
+            ->where(function ($query) use ($mensa) {
+                $query->where(function ($subject) use ($mensa) {
+                    $subject->where('subject_type', Mensa::class)
+                        ->where('subject_id', (string) $mensa->id);
+                })->orWhereJsonContains('metadata->mensa_id', $mensa->id);
+            })
             ->latest('created_at')
             ->get();
         return view('mensae.logs', compact('mensa', 'logs', 'auditLogs'));
