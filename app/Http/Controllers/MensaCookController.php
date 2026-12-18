@@ -117,6 +117,7 @@ class MensaCookController extends Controller
             $rules += [
                 'title' => 'required|max:191',
                 'food_options' => 'nullable|string|max:5000',
+                'location' => 'nullable|string|max:191',
                 'date' => 'required|date',
                 'closing_time' => 'required|date|before:date',
                 'price.*.description' => 'nullable|max:191',
@@ -137,6 +138,7 @@ class MensaCookController extends Controller
         if ($isAdmin) {
             $mensa->title = $request->input('title');
             $mensa->food_options = $request->input('food_options');
+            $mensa->location = $request->input('location');
             $mensa->date = Carbon::parse($request->input('date'));
             $mensa->closing_time = Carbon::parse($request->input('closing_time'));
 
