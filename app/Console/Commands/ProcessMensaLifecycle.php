@@ -62,7 +62,14 @@ class ProcessMensaLifecycle extends Command
             ->whereNotNull('visible_until')
             ->where('visible_until', '<=', now())
             ->whereNull('archived_at')
-            ->update(['archived_at' => now()]);
+            ->chunkById(100, function ($mensas): void {
+                foreach ($mensas as $mensa) {
+                    $mensa->forceFill(['archived_at' => now()])->save();
+                    Audit::record('mensa.archived.automatically', $mensa, ['archived_at' => null], [
+                        'archived_at' => $mensa->archived_at?->toISOString(),
+                    ]);
+                }
+            });
 
         return self::SUCCESS;
     }
