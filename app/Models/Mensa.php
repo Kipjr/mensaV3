@@ -26,7 +26,7 @@ class Mensa extends Model
         });
     }
 
-    public function calendarUrl(): string
+    public function auditLogs()\n    {\n        return $this->morphMany(AuditLog::class, 'subject');\n    }\n\n    public function calendarUrl(): string
     {
         $start = $this->date->copy();
         $end = $start->copy()->addMinutes(90);
