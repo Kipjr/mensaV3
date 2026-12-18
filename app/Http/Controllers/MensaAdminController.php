@@ -108,8 +108,11 @@ class MensaAdminController extends MensaCookController
         DB::transaction(function () use ($mUser) {
             if (!$mUser->is_intro) {
                 MensaUser::where('mensa_id', $mUser->mensa_id)
-                    ->where('user_id', $mUser->user_id)
                     ->where('is_intro', true)
+                    ->where(function ($query) use ($mUser) {
+                        $query->where('intro_parent_user_id', $mUser->user_id)
+                            ->orWhere('user_id', $mUser->user_id);
+                    })
                     ->delete();
             }
 
@@ -298,6 +301,7 @@ class MensaAdminController extends MensaCookController
                 $introUser->confirmed = true;
                 $introUser->mensa()->associate($lockedMensa);
                 $introUser->user()->associate($user);
+                $introUser->intro_parent_user_id = $user->id;
                 $introUser->confirmation_code = $confirmationCode;
                 $introUser->vegetarian = !empty($data['vegetarian']);
                 $introUser->allergies = $data['allergies'] ?? null;
