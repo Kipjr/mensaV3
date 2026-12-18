@@ -297,6 +297,7 @@ class SigninController extends Controller
             );
 
             if ($request->has('intro') && $introUser) {
+                $introUser->intro_parent_user_id = $mensaUser->user_id;
                 $introUser->confirmation_code = $mensaUser->confirmation_code;
                 $introUser->dishwasher = $mensaUser->dishwasher;
                 $introUser->vegetarian = (bool) $request->has('intro_vegetarian');
