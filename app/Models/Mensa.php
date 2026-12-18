@@ -40,8 +40,7 @@ class Mensa extends Model
         $dates = $this->all_day
             ? $start->format('Ymd') . '/' . $start->copy()->addDay()->format('Ymd')
             : $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
-        $details = trim(($this->description ?? '') . "
-" . route('mensa.public', ['publicId' => $this->public_id]));
+        $details = trim(($this->description ?? '') . "\n" . route('mensa.public', ['publicId' => $this->public_id]));
 
         return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' . http_build_query([
             'text' => $this->title,
