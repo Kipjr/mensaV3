@@ -20,7 +20,7 @@ class MensaWorkflowController extends Controller
         $this->middleware('IsAdmin')->only(['archive']);
     }
 
-    public function public(string $publicId)
+    public function showPublic(string $publicId)
     {
         $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
 
