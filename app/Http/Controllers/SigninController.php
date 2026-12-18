@@ -307,7 +307,10 @@ class SigninController extends Controller
                     $this->getValidExtraOptionIds($lockedMensa, $request->input('intro_extra', []))
                 );
             } elseif (!$mensaUser->is_intro) {
-                $mensaUser->intros()->delete();
+                MensaUser::where('mensa_id', $mensaUser->mensa_id)
+                    ->where('user_id', $mensaUser->user_id)
+                    ->where('is_intro', true)
+                    ->delete();
             }
 
             return false;
@@ -398,7 +401,10 @@ class SigninController extends Controller
 
         // This is just a soft-delete. This is because we might need to retrieve information later.
         DB::transaction(function () use ($mensaUser) {
-            $mensaUser->intros()->delete();
+            MensaUser::where('mensa_id', $mensaUser->mensa_id)
+                ->where('user_id', $mensaUser->user_id)
+                ->where('is_intro', true)
+                ->delete();
             $mensaUser->delete();
         });
 
