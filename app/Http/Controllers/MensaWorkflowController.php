@@ -59,6 +59,7 @@ class MensaWorkflowController extends Controller
     public function editAsCook(Request $request, int $mensaId)
     {
         $mensa = Mensa::findOrFail($mensaId);
+        abort_if($mensa->cancelled || $mensa->archived_at, 403, 'Cancelled Mensas cannot be edited by cooks.');
         $registration = $mensa->users()
             ->where('user_id', Auth::id())
             ->where('is_intro', false)
@@ -82,6 +83,7 @@ class MensaWorkflowController extends Controller
 
         DB::transaction(function () use ($mensa, $validated) {
             $locked = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->cancelled || $locked->archived_at, 403, 'Cancelled Mensas cannot be edited by cooks.');
             abort_if($locked->cook_confirmed_at || now()->greaterThanOrEqualTo($locked->date->copy()->setTime(20, 0)), 403);
 
             $before = ['title' => $locked->title, 'description' => $locked->description];
