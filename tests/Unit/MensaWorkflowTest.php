@@ -30,6 +30,21 @@ class MensaWorkflowTest extends TestCase
         $this->assertStringContainsString('Test description', $query['details']);
     }
 
+    public function test_calendar_event_uses_exclusive_end_date_for_all_day_events(): void
+    {
+        $mensa = new Mensa();
+        $mensa->forceFill([
+            'public_id' => '8a1a1b22-9f2d-4c3f-8b2a-0a6d9d3e2f11',
+            'title' => 'All-day Mensa',
+            'date' => Carbon::parse('2026-12-19 00:00:00', 'Europe/Amsterdam'),
+            'all_day' => true,
+        ]);
+
+        parse_str(parse_url($mensa->calendarUrl(), PHP_URL_QUERY), $query);
+
+        $this->assertSame('20261219/20261220', $query['dates']);
+    }
+
     public function test_cancelled_mensa_is_closed_for_registration(): void
     {
         $mensa = new Mensa();
