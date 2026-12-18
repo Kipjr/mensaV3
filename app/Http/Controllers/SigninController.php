@@ -260,6 +260,17 @@ class SigninController extends Controller
         }
 
 
+        // Capture the previous values before changing the registration.
+        $beforeRegistration = [
+            'confirmed' => (bool) $mensaUser->confirmed,
+            'is_intro' => (bool) $mensaUser->is_intro,
+            'cooks' => (bool) $mensaUser->cooks,
+            'dishwasher' => (bool) $mensaUser->dishwasher,
+            'vegetarian' => (bool) $mensaUser->vegetarian,
+            'allergies' => $mensaUser->allergies,
+            'extra_info' => $mensaUser->extra_info,
+        ];
+
         // We need to update late, because we might retrieve a new mensaUser when we find a duplicate.
         $mensaUser->cooks = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) &&
             (bool) $request->has('cooks');
@@ -350,7 +361,7 @@ class SigninController extends Controller
             $this->log($mensa, 'De inschrijving van ' . $mensaUser->user->name . ' is aangepast.');
         }
 
-        \App\Support\Audit::record($isNewRegistration ? 'mensa.signup.created' : 'mensa.signup.updated', $mensaUser, [], [
+        \App\Support\Audit::record($isNewRegistration ? 'mensa.signup.created' : 'mensa.signup.updated', $mensaUser, $isNewRegistration ? [] : $beforeRegistration, [
             'confirmed' => (bool) $mensaUser->confirmed,
             'is_intro' => (bool) $mensaUser->is_intro,
             'cooks' => (bool) $mensaUser->cooks,
