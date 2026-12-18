@@ -131,6 +131,7 @@ class MensaCookController extends Controller
 
         $request->validate($rules);
 
+        $beforeMensa = $mensa->exists ? ['title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time, 'max_users' => $mensa->max_users, 'price' => $mensa->price, 'food_options' => $mensa->food_options, 'location' => $mensa->location] : [];
         $oldPrice = (float) $mensa->price;
         $newPrice = (float) $request->input('price.0.price');
         $notify = $oldPrice !== $newPrice;
@@ -161,6 +162,11 @@ class MensaCookController extends Controller
         $mensa->save();
 
         $this->log($mensa, 'Mensa gewijzigd');
+        \\App\\Support\\Audit::record($beforeMensa === [] ? 'mensa.created' : 'mensa.updated', $mensa, $beforeMensa, [
+            'title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time,
+            'max_users' => $mensa->max_users, 'price' => $mensa->price,
+            'food_options' => $mensa->food_options, 'location' => $mensa->location,
+        ]);
 
         if ($isAdmin) {
             $syncIds = [];
