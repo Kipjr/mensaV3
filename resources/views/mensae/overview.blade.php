@@ -53,7 +53,7 @@
     @endif
 
     @php($myRegistration = $mensa->users()->where('user_id', Auth::id())->where('is_intro', false)->first())
-    @if($myRegistration && !$myRegistration->cooks && !$myRegistration->cook_requested && !$mensa->isClosed())
+    @if((!$myRegistration || (!$myRegistration->cooks && !$myRegistration->cook_requested)) && !$mensa->isClosed())
         <form method="POST" action="{{ route('mensa.cook.request', ['publicId' => $mensa->public_id]) }}">
             {{ csrf_field() }}
             <button type="submit" class="btn btn-default">Request to cook</button>
