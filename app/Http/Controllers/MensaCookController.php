@@ -135,7 +135,7 @@ class MensaCookController extends Controller
 
         $request->validate($rules);
 
-        $beforeMensa = $mensa->exists ? ['title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time, 'max_users' => $mensa->max_users, 'price' => $mensa->price, 'food_options' => $mensa->food_options, 'location' => $mensa->location] : [];
+        $beforeMensa = $mensa->exists ? ['title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time, 'max_users' => $mensa->max_users, 'price' => $mensa->price, 'food_options' => $mensa->food_options, 'location' => $mensa->location, 'all_day' => $mensa->all_day, 'all_day' => $mensa->all_day] : [];
         $oldPrice = (float) $mensa->price;
         $newPrice = (float) $request->input('price.0.price');
         $notify = $oldPrice !== $newPrice;
