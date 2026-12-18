@@ -35,6 +35,7 @@
                     <a class="btn btn-default" href="{{ route('mensa.calendar', ['publicId' => $mensa->public_id]) }}">Add to Google Calendar</a>
                     @auth
                         @php($myRegistration = $mensa->users()->where('user_id', Auth::id())->where('is_intro', false)->first())
+                        <a class="btn btn-default" href="{{ route('mensa.my-signups', ['mensaId' => $mensa->id]) }}">My registrations</a>
                         @if($myRegistration && !$myRegistration->cooks && !$myRegistration->cook_requested && !$mensa->isClosed())
                             <form method="POST" action="{{ route('mensa.cook.request', ['publicId' => $mensa->public_id]) }}" style="display:inline">
                                 {{ csrf_field() }}
