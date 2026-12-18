@@ -82,7 +82,11 @@
                             @endif
                         </td>
                     @else
-                        <td></td>
+                        <td>
+                            @if(Auth::id() === $mUser->user_id && !$mensa->isClosed())
+                                <a href="{{ route('mensa.editsignin', ['mensaId' => $mUser->mensa_id, 'userId' => $mUser->id]) }}" class="btn btn-xs btn-default">Wijzigen</a>
+                            @endif
+                        </td>
                     @endif
                 </tr>
             @empty
