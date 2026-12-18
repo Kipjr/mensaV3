@@ -26,7 +26,9 @@ class MensaCookController extends Controller
     public function showOverview(Request $request, $id){
         try {
             /* @var $mensa Mensa */
-            $mensa = Mensa::findOrFail($id);
+            $mensa = is_string($id) && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $id)
+                ? Mensa::whereDate('date', $id)->firstOrFail()
+                : Mensa::findOrFail($id);
             if(Auth::user()->cant('softEdit', $mensa)){
                 return redirect(route('home'))->with('error', 'Je hebt hier geen rechten voor!');
             }
