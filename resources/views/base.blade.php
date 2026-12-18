@@ -64,6 +64,7 @@
                                 <ul class="dropdown-menu" role="menu">
                                     <li><a href="{{ route('user.settings') }}">Instellingen</a></li>
                                     @admin
+                                        <li><a href="{{ route('mensa.settings') }}">Mensa settings</a></li>
                                         <li><a href="#">Statistiek</a></li>
                                         <li><a href="#">Logboek</a></li>
                                         @if(!Auth::user()->service_user)
