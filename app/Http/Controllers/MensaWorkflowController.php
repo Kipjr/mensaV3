@@ -159,9 +159,9 @@ class MensaWorkflowController extends Controller
                 $registration->cooks = false;
                 $registration->dishwasher = false;
                 $registration->confirmation_code = bin2hex(random_bytes(32));
-                $registration->vegetarian = (bool) Auth::user()->vegetarian;
-                $registration->allergies = Auth::user()->allergies;
-                $registration->extra_info = Auth::user()->extra_info;
+                $registration->vegetarian = false;
+                $registration->allergies = null;
+                $registration->extra_info = null;
             } elseif ($registration->trashed()) {
                 abort_if($lockedMensa->users()->count() >= $lockedMensa->max_users, 409, 'This Mensa is full.');
                 $registration->restore();
