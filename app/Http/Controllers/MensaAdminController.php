@@ -136,8 +136,8 @@ class MensaAdminController extends MensaCookController
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if($mensa->closed){
-            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Deze mensa is al gesloten!');
+        if($mensa->cancelled){
+            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Deze mensa is geannuleerd!');
         }
 
         if($request->isMethod('get')){
@@ -265,7 +265,7 @@ class MensaAdminController extends MensaCookController
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if ($mensa->closed || $mensa->isClosed()) {
+        if ($mensa->cancelled) {
             return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))
                 ->with('error', 'Deze mensa is al gesloten!');
         }
