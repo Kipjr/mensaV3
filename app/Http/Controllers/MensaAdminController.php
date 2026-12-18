@@ -188,6 +188,12 @@ class MensaAdminController extends MensaCookController
         $mensa->closed_budget_snapshot = $mensa->budget();
         $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        $cfoEmail = \App\Models\MensaSetting::value('cfo_email');
+        if (is_string($cfoEmail) && filter_var($cfoEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw('Mensa: ' . $mensa->title . "\nBudget at closing: €" . number_format($mensa->closed_budget_snapshot, 2) . "\nRegistrations at closing: " . $mensa->closed_signup_snapshot, function ($message) use ($cfoEmail, $mensa): void {
+                $message->to($cfoEmail)->subject('Mensa financial closing: ' . $mensa->title);
+            });
+        }
         \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
             'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
             'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
@@ -253,6 +259,12 @@ class MensaAdminController extends MensaCookController
         $mensa->closed_budget_snapshot = $mensa->budget();
         $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        $cfoEmail = \App\Models\MensaSetting::value('cfo_email');
+        if (is_string($cfoEmail) && filter_var($cfoEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw('Mensa: ' . $mensa->title . "\nBudget at closing: €" . number_format($mensa->closed_budget_snapshot, 2) . "\nRegistrations at closing: " . $mensa->closed_signup_snapshot, function ($message) use ($cfoEmail, $mensa): void {
+                $message->to($cfoEmail)->subject('Mensa financial closing: ' . $mensa->title);
+            });
+        }
         \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
             'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
             'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
