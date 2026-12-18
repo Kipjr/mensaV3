@@ -15,7 +15,7 @@ class MensaWorkflowController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('auth')->except(['calendar']);
+        $this->middleware('auth')->except(['calendar', 'showPublic', 'byDate']);
         $this->middleware('IsOperator')->only(['approveCook', 'cancel', 'uncancel']);
         $this->middleware('IsAdmin')->only(['archive']);
     }
@@ -24,15 +24,18 @@ class MensaWorkflowController extends Controller
     {
         $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
 
-        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id]);
+        abort_if($mensa->archived_at || ($mensa->cancelled && $mensa->visible_until?->isPast()), 404);
+
+        return view('mensae.public', compact('mensa'));
     }
 
     public function byDate(string $date)
     {
         abort_unless(\Carbon\Carbon::hasFormat($date, 'Y-m-d'), 404);
         $mensa = Mensa::whereDate('date', $date)->orderBy('id')->firstOrFail();
+        abort_if($mensa->archived_at || ($mensa->cancelled && $mensa->visible_until?->isPast()), 404);
 
-        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id]);
+        return view('mensae.public', compact('mensa'));
     }
 
     public function calendar(string $publicId)
