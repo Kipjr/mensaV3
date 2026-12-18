@@ -4,7 +4,7 @@ use App\Http\Controllers\MensaWorkflowController;
 use App\Http\Controllers\MensaSettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/mensa/public/{publicId}', [MensaWorkflowController::class, 'public'])->name('mensa.public');
+Route::get('/mensa/public/{publicId}', [MensaWorkflowController::class, 'showPublic'])->name('mensa.public');
 Route::get('/mensa/date/{date}', [MensaWorkflowController::class, 'byDate'])->name('mensa.date');
 Route::get('/mensa/share/{publicId}', [MensaWorkflowController::class, 'calendar'])->name('mensa.calendar');
 Route::match(['get', 'post'], '/mensa/{mensaId}/cook-edit', [MensaWorkflowController::class, 'editAsCook'])->name('mensa.cook.edit');
