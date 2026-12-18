@@ -31,6 +31,18 @@
         </div>
     @endif
 
+    @php($myRegistration = $mensa->users()->where('user_id', Auth::id())->where('is_intro', false)->first())
+    @if($myRegistration && !$myRegistration->cooks && !$myRegistration->cook_requested && !$mensa->isClosed())
+        <form method="POST" action="{{ route('mensa.cook.request', ['publicId' => $mensa->public_id]) }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-default">Request to cook</button>
+        </form>
+    @elseif($myRegistration && $myRegistration->cook_requested)
+        <div class="alert alert-info">Your cook request is awaiting admin approval.</div>
+    @elseif($myRegistration && $myRegistration->cooks && $myRegistration->cook_approved_at)
+        <a class="btn btn-default" href="{{ route('mensa.cook.edit', ['mensaId' => $mensa->id]) }}">Edit Mensa as cook</a>
+    @endif
+
     <div class="alert alert-{{ $payingUsers >= config('mensa.minimum.paying_signins') ? 'success':'danger' }}">
         Er {{ ($users!=1)?'zijn':'is' }} in totaal {{ $users }} eter{{ ($users!=1)?'s':'' }}
         waarvan {{ $intros }} introduc&eacute;{{ ($intros != 1)?'s':'' }}.<br />
