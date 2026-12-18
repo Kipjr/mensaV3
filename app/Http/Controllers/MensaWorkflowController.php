@@ -9,6 +9,7 @@ use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class MensaWorkflowController extends Controller
 {
@@ -127,6 +128,12 @@ class MensaWorkflowController extends Controller
 
         $registration->forceFill(['cook_requested' => true])->save();
         Audit::record('mensa.cook.requested', $registration, [], ['cook_requested' => true], ['mensa_id' => $mensa->id]);
+        $adminEmail = config('mensa.contact.mail');
+        if (is_string($adminEmail) && filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw($registration->user->name . ' requested to cook for ' . $mensa->title . '.', function ($message) use ($adminEmail, $mensa): void {
+                $message->to($adminEmail)->subject('Cook request: ' . $mensa->title);
+            });
+        }
 
         return back()->with('info', 'Your cook request was sent for approval.');
     }
@@ -149,6 +156,11 @@ class MensaWorkflowController extends Controller
             'cooks' => true,
             'cook_approved_at' => $registration->cook_approved_at?->toISOString(),
         ]);
+        if ($registration->user?->email) {
+            Mail::raw('Your cook request for ' . $registration->mensa->title . ' has been approved.', function ($message) use ($registration): void {
+                $message->to($registration->user->email)->subject('Cook request approved');
+            });
+        }
 
         return back()->with('info', 'Cook request approved.');
     }
