@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'autocreate_weekday' => env('MENSA_AUTOCREATE_WEEKDAY', 1),
+
     'default' => [
         'name' => env('MENSA_DEFAULT_NAME', ''),
         'price' => env('MENSA_DEFAULT_PRICE', 3.50),
