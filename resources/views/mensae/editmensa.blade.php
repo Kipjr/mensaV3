@@ -79,6 +79,13 @@
                                     </span>
                                 @endif
                             </div>
+                            <div class="form-group">
+                                <label for="food_options">Food options:</label>
+                                <textarea id="food_options" name="food_options" class="form-control" rows="3" @if(!Auth::user()->mensa_admin) readonly @endif>{{ old('food_options', $mensa->food_options) }}</textarea>
+                                @if ($errors->has('food_options'))
+                                    <span class="help-block"><strong>{{ $errors->first('food_options') }}</strong></span>
+                                @endif
+                            </div>
                             <fieldset ng-controller="MenuEditor as mensaMenu">
                                 <legend>Menu:</legend>
                                 <div ui-sortable ng-model="mensaMenu.items">
