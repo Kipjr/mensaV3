@@ -80,6 +80,10 @@
                                 @endif
                             </div>
                             <div class="form-group">
+                                <label for="location">Location:</label>
+                                <input id="location" name="location" value="{{ old('location', $mensa->location) }}" class="form-control" @if(!Auth::user()->mensa_admin) readonly @endif />
+                            </div>
+                            <div class="form-group">
                                 <label for="food_options">Food options:</label>
                                 <textarea id="food_options" name="food_options" class="form-control" rows="3" @if(!Auth::user()->mensa_admin) readonly @endif>{{ old('food_options', $mensa->food_options) }}</textarea>
                                 @if ($errors->has('food_options'))
