@@ -5,9 +5,48 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Mensa extends Model
 {
+    protected $casts = [
+        'date' => 'datetime',
+        'closing_time' => 'datetime',
+        'cancelled' => 'boolean',
+        'cancelled_at' => 'datetime',
+        'visible_until' => 'datetime',
+        'archived_at' => 'datetime',
+        'closed_snapshot_at' => 'datetime',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Mensa $mensa): void {
+            $mensa->public_id ??= (string) Str::uuid();
+        });
+    }
+
+    public function calendarUrl(): string
+    {
+        $start = $this->date->copy();
+        $end = $start->copy()->addMinutes(90);
+        $timezone = config('app.timezone', 'UTC');
+        $dates = $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
+        $details = trim(($this->description ?? '') . "\n" . route('mensa.public', ['publicId' => $this->public_id]));
+
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' . http_build_query([
+            'text' => $this->title,
+            'dates' => $dates,
+            'ctz' => $timezone,
+            'details' => $details,
+            'location' => $this->location ?? '',
+        ]);
+    }
+
+    public function isCancelled(): bool
+    {
+        return (bool) $this->cancelled;
+    }
     private $staff = null;
     private $dishwashers = null;
     private $cooks = null;
