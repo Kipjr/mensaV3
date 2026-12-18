@@ -52,6 +52,12 @@ class MensaAutocreate extends Command
             $mensa->date = Carbon::today()->addWeeks(3)->setTimeFromTimeString(config('mensa.default.start_time'));
             $mensa->closing_time = Carbon::today()->addWeeks(3)->setTimeFromTimeString(config('mensa.default.closing_time'));
             $mensa->save();
+            \App\Support\Audit::record('mensa.created.automatically', $mensa, [], [
+                'title' => $mensa->title,
+                'date' => $mensa->date?->toISOString(),
+                'food_options' => $mensa->food_options,
+                'location' => $mensa->location,
+            ]);
             $this->info('Created a new mensa using the default values');
         } else {
             $this->info('Already found an existing mensa in three weeks, all good!');
