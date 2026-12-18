@@ -32,7 +32,7 @@ class HomeController extends Controller
 
         $query = Mensa::whereBetween('date', [Carbon::today()->addWeeks($page * 2), Carbon::today()->addWeeks($page * 2 + 2)]);
 
-        if (!Auth::check() || !Auth::user()->mensa_admin) {
+        if (!Auth::check() || (!Auth::user()->mensa_admin && !Auth::user()->service_user)) {
             $query->whereNull('archived_at')
                 ->where(function ($visibility) {
                     $visibility->where('cancelled', false)
