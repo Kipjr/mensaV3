@@ -31,6 +31,25 @@
         </div>
     @endif
 
+    @if(Auth::user()->mensa_admin || Auth::user()->service_user)
+        <div class="btn-group">
+            @if($mensa->cancelled)
+                <form method="POST" action="{{ route('mensa.workflow.uncancel', ['mensaId' => $mensa->id]) }}" style="display:inline">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-success">Undo cancellation</button>
+                </form>
+            @else
+                <a class="btn btn-danger" href="{{ route('mensa.cancel', ['mensaId' => $mensa->id]) }}">Cancel Mensa</a>
+            @endif
+        </div>
+    @endif
+    @if(Auth::user()->mensa_admin)
+        <form method="POST" action="{{ route('mensa.archive', ['mensaId' => $mensa->id]) }}" style="display:inline">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-default">Hide Mensa</button>
+        </form>
+    @endif
+
     @php($myRegistration = $mensa->users()->where('user_id', Auth::id())->where('is_intro', false)->first())
     @if($myRegistration && !$myRegistration->cooks && !$myRegistration->cook_requested && !$mensa->isClosed())
         <form method="POST" action="{{ route('mensa.cook.request', ['publicId' => $mensa->public_id]) }}">
