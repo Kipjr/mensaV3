@@ -7,7 +7,7 @@
             <div class="panel panel-default">
                 <div class="panel-heading">{{ $mensa->title }}</div>
                 <div class="panel-body">
-                    <p><strong>Date:</strong> {{ $mensa->date->format('d-m-Y H:i') }}</p>
+                    <p><strong>Date:</strong> {{ $mensa->all_day ? $mensa->date->format('d-m-Y') : $mensa->date->format('d-m-Y H:i') }}</p>
                     <p><strong>Closing time:</strong> {{ $mensa->closing_time->format('d-m-Y H:i') }}</p>
                     @if($mensa->location)
                         <p><strong>Location:</strong> {{ $mensa->location }}</p>
