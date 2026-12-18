@@ -28,7 +28,6 @@
         @endforelse
         </tbody>
     </table>
-@endsection
 
 @if(isset($auditLogs) && $auditLogs->isNotEmpty())
     <h3>Audit history</h3>
