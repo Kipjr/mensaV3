@@ -20,7 +20,7 @@ class MensaAutocreate extends Command
      *
      * @var string
      */
-    protected $description = 'Autocreate a new mensa in two weeks if none exist yet';
+    protected $description = 'Autocreate a new mensa in three weeks if none exist yet';
 
     /**
      * Create a new command instance.
@@ -39,21 +39,21 @@ class MensaAutocreate extends Command
      */
     public function handle()
     {
-        // We want to create a mensa 2 weeks from now. We do this every day (Except weekends)
+        // We want to create a mensa 3 weeks from now. We do this every day (Except weekends)
         // To do that we need to check
-        $count = Mensa::whereBetween('date', [Carbon::today()->addWeeks(2), Carbon::today()->addWeeks(2)->addDay()])->count();
+        $count = Mensa::whereBetween('date', [Carbon::today()->addWeeks(3), Carbon::today()->addWeeks(3)->addDay()])->count();
         if($count < 1){
-            $this->info('No mensas found two weeks from now, creating...');
+            $this->info('No mensas found three weeks from now, creating...');
             $mensa = new Mensa();
             $mensa->title = config('mensa.default.name');
             $mensa->max_users = config('mensa.default.max_users');
             $mensa->price = config('mensa.default.price');
-            $mensa->date = Carbon::today()->addWeeks(2)->setTimeFromTimeString(config('mensa.default.start_time'));
-            $mensa->closing_time = Carbon::today()->addWeeks(2)->setTimeFromTimeString(config('mensa.default.closing_time'));
+            $mensa->date = Carbon::today()->addWeeks(3)->setTimeFromTimeString(config('mensa.default.start_time'));
+            $mensa->closing_time = Carbon::today()->addWeeks(3)->setTimeFromTimeString(config('mensa.default.closing_time'));
             $mensa->save();
             $this->info('Created a new mensa using the default values');
         } else {
-            $this->info('Already found an existing mensa in two weeks, all good!');
+            $this->info('Already found an existing mensa in three weeks, all good!');
         }
     }
 }
