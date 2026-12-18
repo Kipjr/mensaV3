@@ -107,7 +107,10 @@ class MensaAdminController extends MensaCookController
         // Removing one introduction must not remove the other introductions.
         DB::transaction(function () use ($mUser) {
             if (!$mUser->is_intro) {
-                $mUser->intros()->delete();
+                MensaUser::where('mensa_id', $mUser->mensa_id)
+                    ->where('user_id', $mUser->user_id)
+                    ->where('is_intro', true)
+                    ->delete();
             }
 
             $mUser->delete();
