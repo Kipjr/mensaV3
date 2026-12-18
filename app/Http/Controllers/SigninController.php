@@ -221,8 +221,9 @@ class SigninController extends Controller
     /* @var $introUser MensaUser */
     private function handleSignin(Request $request, $mensaUser, $introUser = null, $restoreMain = false, $restoreIntro = false){
         $mensa = $mensaUser->mensa;
-        // We check if the Mensa isn't closed yet
-        if($mensa->closed || $mensa->isClosed() && !(Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user))){
+        // Cancellation always blocks registrations. Admins/operators may still add users after closing.
+        $canManageClosedMensa = Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user);
+        if ($mensa->cancelled || (($mensa->closed || $mensa->isClosed()) && !$canManageClosedMensa)) {
             $route = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) ?
                 route('mensa.signins', ['mensaId' => $mensa->id]) :
                 route('home');
