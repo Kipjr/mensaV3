@@ -110,6 +110,7 @@ class MensaAdminController extends MensaCookController
 
         // Removing a main registration also removes its linked introductions.
         // Removing one introduction must not remove the other introductions.
+        \App\Support\Audit::record('mensa.signup.deleted', $mUser, ['deleted' => false], ['deleted' => true], ['mensa_id' => $mUser->mensa_id]);
         DB::transaction(function () use ($mUser) {
             if (!$mUser->is_intro) {
                 MensaUser::where('mensa_id', $mUser->mensa_id)
@@ -338,6 +339,11 @@ class MensaAdminController extends MensaCookController
                 $introUser->allergies = $data['allergies'] ?? null;
                 $introUser->extra_info = $data['info'] ?? null;
                 $introUser->save();
+                \App\Support\Audit::record('mensa.intro.created', $introUser, [], [
+                    'parent_user_id' => $user->id,
+                    'allergies' => $introUser->allergies,
+                    'extra_info' => $introUser->extra_info,
+                ], ['mensa_id' => $lockedMensa->id]);
 
                 foreach (array_keys($data['option'] ?? []) as $optionId) {
                     $extraOption = $lockedMensa->extraOptions()->find($optionId);
