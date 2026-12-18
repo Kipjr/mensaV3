@@ -225,7 +225,7 @@ class MensaCookController extends Controller
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if($mensa->max_users <= 0) {
+        if($mensa->cancelled || $mensa->max_users <= 0) {
             return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Deze mensa is al geannuleerd!');
         }
 
