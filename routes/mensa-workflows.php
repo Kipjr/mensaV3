@@ -1,7 +1,8 @@
 <?php
 
-use App\\Http\\Controllers\\MensaWorkflowController;\nuse App\\Http\\Controllers\\MensaSettingsController;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Controllers\MensaWorkflowController;
+use App\Http\Controllers\MensaSettingsController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/mensa/public/{publicId}', [MensaWorkflowController::class, 'public'])->name('mensa.public');
 Route::get('/mensa/date/{date}', [MensaWorkflowController::class, 'byDate'])->name('mensa.date');
