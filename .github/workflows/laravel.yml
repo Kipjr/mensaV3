@@ -2,9 +2,9 @@ name: Laravel
 
 on:
   push:
-    branches: [ development, security-hardening-review ]
+    branches: [ development, security-hardening-review, feature/mensa-management-workflows ]
   pull_request:
-    branches: [ main, main_add_Ldap2Azure ]
+    branches: [ main, main_add_Ldap2Azure, security-hardening-review ]
   workflow_dispatch:
 
 jobs:
