@@ -2,7 +2,6 @@
 
 namespace App\\Http\\Controllers;
 
-use App\\Models\\AuditLog;
 use App\\Models\\Mensa;
 use App\\Models\\MensaSetting;
 use App\\Models\\MensaUser;
@@ -17,6 +16,21 @@ class MensaWorkflowController extends Controller
     {
         $this->middleware('auth')->except(['calendar']);
         $this->middleware('IsOperator')->only(['approveCook', 'cancel', 'uncancel', 'archive']);
+    }
+
+    public function public(string $publicId)
+    {
+        $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id]);
+    }
+
+    public function byDate(string $date)
+    {
+        abort_unless(\\Carbon\\Carbon::hasFormat($date, 'Y-m-d'), 404);
+        $mensa = Mensa::whereDate('date', $date)->orderBy('id')->firstOrFail();
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id]);
     }
 
     public function calendar(string $publicId)
