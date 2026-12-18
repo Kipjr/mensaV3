@@ -13,6 +13,7 @@
     <p>
         <a class="btn btn-default" href="{{ route('mensa.calendar', ['publicId' => $mensa->public_id]) }}">Add to Google Calendar</a>
         <a class="btn btn-default" href="{{ route('mensa.public', ['publicId' => $mensa->public_id]) }}">Share Mensa</a>
+        <a class="btn btn-default" href="{{ route('mensa.my-signups', ['mensaId' => $mensa->id]) }}">My registrations</a>
         <a class="btn btn-default" href="{{ route('mensa.date', ['date' => $mensa->date->format('Y-m-d')]) }}">Date link</a>
     </p>
 
