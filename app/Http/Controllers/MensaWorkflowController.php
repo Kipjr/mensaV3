@@ -15,7 +15,8 @@ class MensaWorkflowController extends Controller
     public function __construct()
     {
         $this->middleware('auth')->except(['calendar']);
-        $this->middleware('IsOperator')->only(['approveCook', 'cancel', 'uncancel', 'archive']);
+        $this->middleware('IsOperator')->only(['approveCook', 'cancel', 'uncancel']);
+        $this->middleware('IsAdmin')->only(['archive']);
     }
 
     public function public(string $publicId)
@@ -154,7 +155,7 @@ class MensaWorkflowController extends Controller
 
     public function cancel(Request $request, int $mensaId)
     {
-        $mensa = Mensa::whereKey($mensaId)->lockForUpdate()->firstOrFail();
+        $mensa = Mensa::findOrFail($mensaId);
 
         DB::transaction(function () use ($mensa) {
             $mensa = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
@@ -180,22 +181,24 @@ class MensaWorkflowController extends Controller
 
     public function uncancel(Request $request, int $mensaId)
     {
-        $mensa = Mensa::whereKey($mensaId)->lockForUpdate()->firstOrFail();
-        abort_unless($mensa->cancelled, 409, 'Mensa is not cancelled.');
+        DB::transaction(function () use ($mensaId, &$mensa): void {
+            $mensa = Mensa::whereKey($mensaId)->lockForUpdate()->firstOrFail();
+            abort_unless($mensa->cancelled, 409, 'Mensa is not cancelled.');
 
-        $before = ['cancelled' => true, 'max_users' => $mensa->max_users];
-        $mensa->forceFill([
-            'cancelled' => false,
-            'cancelled_at' => null,
-            'visible_until' => null,
-            'max_users' => $mensa->capacity_before_cancellation ?? config('mensa.default.max_users'),
-            'capacity_before_cancellation' => null,
-        ])->save();
+            $before = ['cancelled' => true, 'max_users' => $mensa->max_users];
+            $mensa->forceFill([
+                'cancelled' => false,
+                'cancelled_at' => null,
+                'visible_until' => null,
+                'max_users' => $mensa->capacity_before_cancellation ?? config('mensa.default.max_users'),
+                'capacity_before_cancellation' => null,
+            ])->save();
 
-        Audit::record('mensa.uncancelled', $mensa, $before, [
-            'cancelled' => false,
-            'max_users' => $mensa->max_users,
-        ]);
+            Audit::record('mensa.uncancelled', $mensa, $before, [
+                'cancelled' => false,
+                'max_users' => $mensa->max_users,
+            ]);
+        });
 
         return back()->with('info', 'Mensa cancellation reverted.');
     }
