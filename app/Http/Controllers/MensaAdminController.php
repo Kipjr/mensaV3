@@ -50,7 +50,12 @@ class MensaAdminController extends MensaCookController
         }
 
         $logs = $mensa->logs()->orderBy('created_at', 'DESC')->get();
-        return view('mensae.logs', compact('mensa', 'logs'));
+        $auditLogs = \\App\\Models\\AuditLog::with('actor')
+            ->where('subject_type', Mensa::class)
+            ->where('subject_id', (string) $mensa->id)
+            ->latest('created_at')
+            ->get();
+        return view('mensae.logs', compact('mensa', 'logs', 'auditLogs'));
     }
 
     public function togglePaid(Request $request, $mensaId){
