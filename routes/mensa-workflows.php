@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/mensa/public/{publicId}', [MensaWorkflowController::class, 'showPublic'])->name('mensa.public');
 Route::get('/mensa/date/{date}', [MensaWorkflowController::class, 'byDate'])->name('mensa.date');
+Route::get('/mensa/{mensaId}/my-signups', [MensaWorkflowController::class, 'mySignups'])->name('mensa.my-signups');
 Route::get('/mensa/share/{publicId}', [MensaWorkflowController::class, 'calendar'])->name('mensa.calendar');
 Route::match(['get', 'post'], '/mensa/{mensaId}/cook-edit', [MensaWorkflowController::class, 'editAsCook'])->name('mensa.cook.edit');
 Route::post('/mensa/{mensaId}/cook-confirm', [MensaWorkflowController::class, 'confirmCook'])->name('mensa.cook.confirm');
