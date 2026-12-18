@@ -37,7 +37,9 @@ class Mensa extends Model
         $start = $this->date->copy();
         $end = $start->copy()->addMinutes(90);
         $timezone = config('app.timezone', 'UTC');
-        $dates = $this->all_day\n            ? $start->format('Ymd') . '/' . $start->copy()->addDay()->format('Ymd')\n            : $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
+        $dates = $this->all_day
+            ? $start->format('Ymd') . '/' . $start->copy()->addDay()->format('Ymd')
+            : $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
         $details = trim(($this->description ?? '') . "
 " . route('mensa.public', ['publicId' => $this->public_id]));
 
