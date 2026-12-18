@@ -79,6 +79,9 @@
                                     </span>
                                 @endif
                             </div>
+                            <div class="checkbox">
+                                <label><input type="checkbox" name="all_day" value="1" {{ old('all_day', $mensa->all_day) ? 'checked' : '' }}> All-day event</label>
+                            </div>
                             <div class="form-group">
                                 <label for="location">Location:</label>
                                 <input id="location" name="location" value="{{ old('location', $mensa->location) }}" class="form-control" @if(!Auth::user()->mensa_admin) readonly @endif />
