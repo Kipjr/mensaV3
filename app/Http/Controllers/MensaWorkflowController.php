@@ -130,17 +130,47 @@ class MensaWorkflowController extends Controller
     public function requestCook(Request $request, string $publicId)
     {
         $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
+        abort_if($mensa->isClosed(), 409, 'This Mensa is not accepting cook requests.');
 
-        abort_if($mensa->isClosed() || $mensa->cancelled, 409, 'This Mensa is not accepting cook requests.');
+        $registration = null;
+        DB::transaction(function () use ($mensa, &$registration): void {
+            $lockedMensa = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            abort_if($lockedMensa->isClosed(), 409, 'This Mensa is not accepting cook requests.');
 
-        $registration = $mensa->users()
-            ->where('user_id', Auth::id())
-            ->where('is_intro', false)
-            ->firstOrFail();
+            $registration = MensaUser::withTrashed()
+                ->where('mensa_id', $lockedMensa->id)
+                ->where('user_id', Auth::id())
+                ->where('is_intro', false)
+                ->first();
 
-        abort_if($registration->trashed(), 403);
+            if ($registration && ($registration->cooks || $registration->cook_requested)) {
+                abort(409, 'A cook request already exists or has been approved.');
+            }
 
-        $registration->forceFill(['cook_requested' => true])->save();
+            if (!$registration) {
+                abort_if($lockedMensa->users()->count() >= $lockedMensa->max_users, 409, 'This Mensa is full.');
+
+                $registration = new MensaUser();
+                $registration->mensa()->associate($lockedMensa);
+                $registration->user()->associate(Auth::user());
+                $registration->confirmed = true;
+                $registration->paid = false;
+                $registration->is_intro = false;
+                $registration->cooks = false;
+                $registration->dishwasher = false;
+                $registration->confirmation_code = bin2hex(random_bytes(32));
+                $registration->vegetarian = (bool) Auth::user()->vegetarian;
+                $registration->allergies = Auth::user()->allergies;
+                $registration->extra_info = Auth::user()->extra_info;
+            } elseif ($registration->trashed()) {
+                abort_if($lockedMensa->users()->count() >= $lockedMensa->max_users, 409, 'This Mensa is full.');
+                $registration->restore();
+            }
+
+            $registration->cook_requested = true;
+            $registration->save();
+        });
+
         Audit::record('mensa.cook.requested', $registration, [], ['cook_requested' => true], ['mensa_id' => $mensa->id]);
         $adminEmail = config('mensa.contact.mail');
         if (is_string($adminEmail) && filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
