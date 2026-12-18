@@ -375,7 +375,7 @@ class SigninController extends Controller
             'dishwasher' => (bool) $mensaUser->dishwasher,
         ], ['mensa_id' => $mensa->id]);
         if ($request->has('intro') && $introUser) {
-            Audit::record($isNewIntro ? 'mensa.intro.created' : 'mensa.intro.updated', $introUser, $isNewIntro ? [] : $beforeIntro, [
+            \App\Support\Audit::record($isNewIntro ? 'mensa.intro.created' : 'mensa.intro.updated', $introUser, $isNewIntro ? [] : $beforeIntro, [
                 'vegetarian' => (bool) $introUser->vegetarian,
                 'allergies' => $introUser->allergies,
                 'extra_info' => $introUser->extra_info,
