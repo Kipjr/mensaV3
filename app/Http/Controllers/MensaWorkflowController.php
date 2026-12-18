@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\Mensa;
-use App\\Models\\MensaSetting;
-use App\\Models\\MensaUser;
-use App\\Support\\Audit;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\Mensa;
+use App\Models\MensaSetting;
+use App\Models\MensaUser;
+use App\Support\Audit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class MensaWorkflowController extends Controller
 {
@@ -27,7 +27,7 @@ class MensaWorkflowController extends Controller
 
     public function byDate(string $date)
     {
-        abort_unless(\\Carbon\\Carbon::hasFormat($date, 'Y-m-d'), 404);
+        abort_unless(\Carbon\Carbon::hasFormat($date, 'Y-m-d'), 404);
         $mensa = Mensa::whereDate('date', $date)->orderBy('id')->firstOrFail();
 
         return redirect()->route('mensa.overview', ['mensaId' => $mensa->id]);
@@ -76,7 +76,7 @@ class MensaWorkflowController extends Controller
             $menuItems = collect($validated['menu'] ?? [])->filter(fn ($text) => filled($text))->values();
             $existing = $locked->menuItems()->orderBy('order')->get();
             foreach ($menuItems as $index => $text) {
-                $item = $existing->get($index) ?? new \\App\\Models\\MenuItem();
+                $item = $existing->get($index) ?? new \App\Models\MenuItem();
                 $item->text = $text;
                 $item->order = $index;
                 $item->mensa()->associate($locked);
