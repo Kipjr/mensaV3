@@ -1,6 +1,6 @@
 <?php
 
-use App\\Http\\Controllers\\MensaWorkflowController;
+use App\\Http\\Controllers\\MensaWorkflowController;\nuse App\\Http\\Controllers\\MensaSettingsController;
 use Illuminate\\Support\\Facades\\Route;
 
 Route::get('/mensa/public/{publicId}', [MensaWorkflowController::class, 'public'])->name('mensa.public');
@@ -11,3 +11,6 @@ Route::post('/mensa/{mensaId}/cook/{mensaUserId}/approve', [MensaWorkflowControl
 Route::post('/mensa/{mensaId}/cancel-workflow', [MensaWorkflowController::class, 'cancel'])->name('mensa.workflow.cancel');
 Route::post('/mensa/{mensaId}/uncancel', [MensaWorkflowController::class, 'uncancel'])->name('mensa.workflow.uncancel');
 Route::post('/mensa/{mensaId}/archive', [MensaWorkflowController::class, 'archive'])->name('mensa.archive');
+
+Route::get('/admin/mensa-settings', [MensaSettingsController::class, 'edit'])->name('mensa.settings');
+Route::post('/admin/mensa-settings', [MensaSettingsController::class, 'update'])->name('mensa.settings.update');
