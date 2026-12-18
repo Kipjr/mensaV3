@@ -260,6 +260,13 @@ class SigninController extends Controller
         }
 
 
+        $isNewIntro = $introUser && (!$introUser->exists || $restoreIntro);
+        $beforeIntro = $introUser ? [
+            'vegetarian' => (bool) $introUser->vegetarian,
+            'allergies' => $introUser->allergies,
+            'extra_info' => $introUser->extra_info,
+        ] : [];
+
         // Capture the previous values before changing the registration.
         $beforeRegistration = [
             'confirmed' => (bool) $mensaUser->confirmed,
@@ -367,6 +374,13 @@ class SigninController extends Controller
             'cooks' => (bool) $mensaUser->cooks,
             'dishwasher' => (bool) $mensaUser->dishwasher,
         ], ['mensa_id' => $mensa->id]);
+        if ($request->has('intro') && $introUser) {
+            Audit::record($isNewIntro ? 'mensa.intro.created' : 'mensa.intro.updated', $introUser, $isNewIntro ? [] : $beforeIntro, [
+                'vegetarian' => (bool) $introUser->vegetarian,
+                'allergies' => $introUser->allergies,
+                'extra_info' => $introUser->extra_info,
+            ], ['mensa_id' => $mensa->id]);
+        }
 
         // Do the sending stuffz
         if($mensaUser->user->email != null){
