@@ -88,8 +88,8 @@ class MensaCookController extends Controller
             } else {
                 $mensa = new Mensa();
                 $mensa->title = config('mensa.default.name');
-                $mensa->food_options = \\App\\Models\\MensaSetting::value('default_food_options', '');
-                $mensa->location = \\App\\Models\\MensaSetting::value('default_location', '');
+                $mensa->food_options = \App\Models\MensaSetting::value('default_food_options', '');
+                $mensa->location = \App\Models\MensaSetting::value('default_location', '');
                 $mensa->max_users = config('mensa.default.max_users');
                 $mensa->price = config('mensa.default.price');
                 $mensa->date = Carbon::today()->setTimeFromTimeString(config('mensa.default.start_time'));
@@ -240,13 +240,13 @@ class MensaCookController extends Controller
         }
 
         $before = ['cancelled' => (bool) $mensa->cancelled, 'max_users' => $mensa->max_users];
-        $days = max(0, (int) \\App\\Models\\MensaSetting::value('cancellation_visibility_days', 1));
+        $days = max(0, (int) \App\Models\MensaSetting::value('cancellation_visibility_days', 1));
         $mensa->capacity_before_cancellation = $mensa->max_users;
         $mensa->cancelled = true;
         $mensa->cancelled_at = now();
         $mensa->visible_until = now()->addDays($days);
         $mensa->save();
-        \\App\\Support\\Audit::record('mensa.cancelled', $mensa, $before, [
+        \App\Support\Audit::record('mensa.cancelled', $mensa, $before, [
             'cancelled' => true,
             'visible_until' => $mensa->visible_until?->toISOString(),
         ]);
