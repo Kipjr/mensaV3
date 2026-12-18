@@ -46,6 +46,8 @@ class MensaAutocreate extends Command
             $this->info('No mensas found three weeks from now, creating...');
             $mensa = new Mensa();
             $mensa->title = config('mensa.default.name');
+            $mensa->food_options = \\App\\Models\\MensaSetting::value('default_food_options', '');
+            $mensa->location = \\App\\Models\\MensaSetting::value('default_location', '');
             $mensa->max_users = config('mensa.default.max_users');
             $mensa->price = config('mensa.default.price');
             $mensa->date = Carbon::today()->addWeeks(3)->setTimeFromTimeString(config('mensa.default.start_time'));
