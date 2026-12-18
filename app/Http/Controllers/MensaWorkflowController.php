@@ -199,7 +199,7 @@ class MensaWorkflowController extends Controller
             'cook_requested' => false,
             'cooks' => true,
             'cook_approved_at' => $registration->cook_approved_at?->toISOString(),
-        ]);
+        ], ['mensa_id' => $registration->mensa_id]);
         if ($registration->user?->email) {
             Mail::raw('Your cook request for ' . $registration->mensa->title . ' has been approved.', function ($message) use ($registration): void {
                 $message->to($registration->user->email)->subject('Cook request approved');
