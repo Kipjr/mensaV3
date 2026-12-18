@@ -75,7 +75,7 @@ class Mensa extends Model
     }
 
     public function isClosed(){
-        return $this->closed || $this->cancelled || strtotime($this->closing_time) < time();
+        return $this->closed || $this->cancelled || $this->closing_time <= now();
     }
 
     public function menuItems(){
