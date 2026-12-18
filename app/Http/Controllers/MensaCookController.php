@@ -233,8 +233,17 @@ class MensaCookController extends Controller
             return view('mensae.confirmcancel', compact('mensa'));
         }
 
-        $mensa->max_users = 0;
+        $before = ['cancelled' => (bool) $mensa->cancelled, 'max_users' => $mensa->max_users];
+        $days = max(0, (int) \\App\\Models\\MensaSetting::value('cancellation_visibility_days', 1));
+        $mensa->capacity_before_cancellation = $mensa->max_users;
+        $mensa->cancelled = true;
+        $mensa->cancelled_at = now();
+        $mensa->visible_until = now()->addDays($days);
         $mensa->save();
+        \\App\\Support\\Audit::record('mensa.cancelled', $mensa, $before, [
+            'cancelled' => true,
+            'visible_until' => $mensa->visible_until?->toISOString(),
+        ]);
 
         foreach($mensa->users as $user){
             if($user->user->email == null)
