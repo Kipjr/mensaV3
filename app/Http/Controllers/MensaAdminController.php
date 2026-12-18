@@ -179,7 +179,14 @@ class MensaAdminController extends MensaCookController
         Mail::to(config('mensa.contact.printer'))->send(new MensaState($mensa));
 
         $mensa->closed = true;
+        $mensa->closed_snapshot_at = now();
+        $mensa->closed_budget_snapshot = $mensa->budget();
+        $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        \\App\\Support\\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+            'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
+            'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
+        ]);
 
         // Log the printing of the state
         $this->log($mensa, 'Het wijzigen van de mensa is geblokkeerd i.v.m. het printen van de mensastaat');
@@ -237,7 +244,14 @@ class MensaAdminController extends MensaCookController
         }
 
         $mensa->closed = true;
+        $mensa->closed_snapshot_at = now();
+        $mensa->closed_budget_snapshot = $mensa->budget();
+        $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        \\App\\Support\\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+            'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
+            'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
+        ]);
 
         $this->log($mensa, 'Mensa gesloten voor wijzigingen');
         return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa gesloten voor aanpassingen!');
