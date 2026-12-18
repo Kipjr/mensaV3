@@ -26,13 +26,19 @@ class Mensa extends Model
         });
     }
 
-    public function auditLogs()\n    {\n        return $this->morphMany(AuditLog::class, 'subject');\n    }\n\n    public function calendarUrl(): string
+    public function auditLogs()
+    {
+        return $this->morphMany(AuditLog::class, 'subject');
+    }
+
+    public function calendarUrl(): string
     {
         $start = $this->date->copy();
         $end = $start->copy()->addMinutes(90);
         $timezone = config('app.timezone', 'UTC');
         $dates = $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
-        $details = trim(($this->description ?? '') . "\n" . route('mensa.public', ['publicId' => $this->public_id]));
+        $details = trim(($this->description ?? '') . "
+" . route('mensa.public', ['publicId' => $this->public_id]));
 
         return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' . http_build_query([
             'text' => $this->title,
