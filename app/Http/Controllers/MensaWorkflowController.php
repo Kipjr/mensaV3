@@ -40,6 +40,77 @@ class MensaWorkflowController extends Controller
         return redirect()->away($mensa->calendarUrl());
     }
 
+    public function editAsCook(Request $request, int $mensaId)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $registration = $mensa->users()
+            ->where('user_id', Auth::id())
+            ->where('is_intro', false)
+            ->where('cooks', true)
+            ->whereNotNull('cook_approved_at')
+            ->firstOrFail();
+
+        $deadline = $mensa->date->copy()->setTime(20, 0);
+        abort_if($mensa->cook_confirmed_at || now()->greaterThanOrEqualTo($deadline), 403, 'Cook editing is locked.');
+
+        if ($request->isMethod('get')) {
+            return view('mensae.cook-edit', compact('mensa'));
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:191',
+            'description' => 'nullable|string|max:5000',
+            'menu' => 'sometimes|array',
+            'menu.*' => 'nullable|string|max:191',
+        ]);
+
+        DB::transaction(function () use ($mensa, $validated) {
+            $locked = Mensa::whereKey($mensa->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->cook_confirmed_at || now()->greaterThanOrEqualTo($locked->date->copy()->setTime(20, 0)), 403);
+
+            $before = ['title' => $locked->title, 'description' => $locked->description];
+            $locked->title = $validated['title'];
+            $locked->description = $validated['description'] ?? null;
+            $locked->save();
+
+            $menuItems = collect($validated['menu'] ?? [])->filter(fn ($text) => filled($text))->values();
+            $existing = $locked->menuItems()->orderBy('order')->get();
+            foreach ($menuItems as $index => $text) {
+                $item = $existing->get($index) ?? new \\App\\Models\\MenuItem();
+                $item->text = $text;
+                $item->order = $index;
+                $item->mensa()->associate($locked);
+                $item->save();
+            }
+            $existing->slice($menuItems->count())->each(fn ($item) => $item->delete());
+
+            Audit::record('mensa.cook.updated', $locked, $before, [
+                'title' => $locked->title,
+                'description' => $locked->description,
+                'menu' => $menuItems->all(),
+            ]);
+        });
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id])->with('info', 'Mensa details updated.');
+    }
+
+    public function confirmCook(Request $request, int $mensaId)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $mensa->users()
+            ->where('user_id', Auth::id())
+            ->where('is_intro', false)
+            ->where('cooks', true)
+            ->whereNotNull('cook_approved_at')
+            ->firstOrFail();
+
+        abort_if($mensa->cook_confirmed_at, 409, 'Cook details are already confirmed.');
+        $mensa->forceFill(['cook_confirmed_at' => now()])->save();
+        Audit::record('mensa.cook.confirmed', $mensa, ['cook_confirmed_at' => null], ['cook_confirmed_at' => now()->toISOString()]);
+
+        return back()->with('info', 'Cook details confirmed. Further editing is locked.');
+    }
+
     public function requestCook(Request $request, string $publicId)
     {
         $mensa = Mensa::where('public_id', $publicId)->firstOrFail();
