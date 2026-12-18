@@ -33,6 +33,7 @@ class Kernel extends ConsoleKernel
         // Generate the weekly Mensa three weeks ahead (Monday is the default weekly slot).
         $schedule->command('mensa:autocreate')
             ->weeklyOn((int) config('mensa.autocreate_weekday', 1), '00:05')
+            ->withoutOverlapping()
             ->evenInMaintenanceMode();
 
         // Close registrations and archive cancellations after their configured visibility period.
