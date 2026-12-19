@@ -44,6 +44,10 @@ class MensaCookController extends Controller
         $vegetarians = $mensa->users()->where('vegetarian', '1')->count();
         $budget = $mensa->budget();
         $payingUsers = $mensa->payingUsers();
+        $netPricePerPayingUser = $mensa->defaultBudgetPerPayingUser();
+        $totalConsumptions = $mensa->users()->get()->sum(function ($mensaUser) {
+            return $mensaUser->consumptions();
+        });
 
 
         $unconfirmedUsers = $mensa->users()->onlyTrashed()->distinct()
@@ -56,7 +60,7 @@ class MensaCookController extends Controller
             return $item->id;
         });
 
-        return view('mensae.overview', compact('mensa', 'users', 'unconfirmedUsers', 'staffIds', 'vegetarians', 'intros', 'cooks', 'dishwashers', 'budget', 'payingUsers'));
+        return view('mensae.overview', compact('mensa', 'users', 'unconfirmedUsers', 'staffIds', 'vegetarians', 'intros', 'cooks', 'dishwashers', 'budget', 'payingUsers', 'netPricePerPayingUser', 'totalConsumptions'));
     }
 
     public function showSignins(Request $request, $id){

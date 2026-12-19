@@ -48,6 +48,9 @@
                             <li><a href="{{ route('mensa.create') }}">Mensa aanmaken</a></li>
                         @endadmin
                         <li><a href="{{ route('faq') }}">FAQ</a></li>
+                        @auth
+                            <li><a href="{{ route('statistics.index') }}">Statistieken</a></li>
+                        @endauth
                     </ul>
 
                     <!-- Right Side Of Navbar -->
@@ -64,7 +67,7 @@
                                 <ul class="dropdown-menu" role="menu">
                                     <li><a href="{{ route('user.settings') }}">Instellingen</a></li>
                                     @admin
-                                        <li><a href="{{ route('mensa.settings') }}">Mensa settings</a></li>
+                                        <li><a href="{{ route('admin.mensa-settings') }}">Mensa-instellingen</a></li>
                                         <li><a href="#">Statistiek</a></li>
                                         <li><a href="#">Logboek</a></li>
                                         @if(!Auth::user()->service_user)

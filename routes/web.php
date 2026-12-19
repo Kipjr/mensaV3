@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Http\Controllers\Auth\LoginController as AuthLoginController;
+use App\Http\Controllers\Admin\MensaSettingsController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/page/{page}', [HomeController::class, 'index'])->name('home.page');
+
+Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics.index');
+Route::get('/statistics/financial', [StatisticsController::class, 'financial'])->middleware('IsOperator')->name('statistics.financial');
 
 Route::get('faq', [FaqController::class, 'view'])->name('faq');
 Route::get('faq/list', [FaqController::class, 'listFaqs'])->name('faq.list');
@@ -37,6 +41,9 @@ Route::match(['get', 'post'], 'signin/{userId}/edit', [SigninController::class, 
 Route::match(['get', 'post'], 'signin/{code}/signout', [ConfirmController::class, 'cancel'])->middleware('throttle:10,1')->name('signin.cancel');
 
 Route::match(['get', 'post'], 'settings',  [UserSettingsController::class, 'changeSettings'])->name('user.settings');
+
+Route::get('/admin/mensa-settings', [MensaSettingsController::class, 'index'])->name('admin.mensa-settings');
+Route::post('/admin/mensa-settings', [MensaSettingsController::class, 'update'])->name('admin.mensa-settings.update');
 
 Route::prefix('mensa')->group(function() {
     // Mensa editing
