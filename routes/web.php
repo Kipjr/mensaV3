@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Http\Controllers\Auth\LoginController as AuthLoginController;
+use App\Http\Controllers\Admin\MensaSettingsController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,9 @@ Route::match(['get', 'post'], 'signin/{userId}/edit', [SigninController::class, 
 Route::match(['get', 'post'], 'signin/{code}/signout', [ConfirmController::class, 'cancel'])->middleware('throttle:10,1')->name('signin.cancel');
 
 Route::match(['get', 'post'], 'settings',  [UserSettingsController::class, 'changeSettings'])->name('user.settings');
+
+Route::get('/admin/mensa-settings', [MensaSettingsController::class, 'index'])->name('admin.mensa-settings');
+Route::post('/admin/mensa-settings', [MensaSettingsController::class, 'update'])->name('admin.mensa-settings.update');
 
 Route::prefix('mensa')->group(function() {
     // Mensa editing
