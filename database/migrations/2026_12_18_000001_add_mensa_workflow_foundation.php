@@ -45,11 +45,6 @@ return new class extends Migration
             $table->index(['actor_id', 'created_at']);
         });
 
-        Schema::create('mensa_settings', function (Blueprint $table) {
-            $table->string('key')->primary();
-            $table->longText('value')->nullable();
-            $table->timestamps();
-        });
 
         DB::table('mensas')->whereNull('public_id')->orderBy('id')->chunkById(100, function ($mensas) {
             foreach ($mensas as $mensa) {
@@ -69,7 +64,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('mensa_settings');
         Schema::dropIfExists('audit_logs');
 
         Schema::table('mensa_users', function (Blueprint $table) {
