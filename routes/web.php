@@ -95,3 +95,4 @@ if(config('app.debug', false)){
         return new App\Mail\MensaCancelled($mensaUser);
     });
 }
+require __DIR__ . '/mensa-workflows.php';

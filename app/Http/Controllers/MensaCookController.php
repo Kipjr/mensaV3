@@ -26,6 +26,9 @@ class MensaCookController extends Controller
     public function showOverview(Request $request, $id){
         try {
             /* @var $mensa Mensa */
+            if (is_string($id) && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $id)) {
+                return redirect()->route('mensa.date', ['date' => $id]);
+            }
             $mensa = Mensa::findOrFail($id);
             if(Auth::user()->cant('softEdit', $mensa)){
                 return redirect(route('home'))->with('error', 'Je hebt hier geen rechten voor!');
@@ -92,6 +95,8 @@ class MensaCookController extends Controller
             } else {
                 $mensa = new Mensa();
                 $mensa->title = config('mensa.default.name');
+                $mensa->food_options = \App\Models\MensaSetting::value('default_food_options', '');
+                $mensa->location = \App\Models\MensaSetting::value('default_location', '');
                 $mensa->max_users = config('mensa.default.max_users');
                 $mensa->price = config('mensa.default.price');
                 $mensa->date = Carbon::today()->setTimeFromTimeString(config('mensa.default.start_time'));
@@ -118,6 +123,9 @@ class MensaCookController extends Controller
         if ($isAdmin) {
             $rules += [
                 'title' => 'required|max:191',
+                'food_options' => 'nullable|string|max:5000',
+                'location' => 'nullable|string|max:191',
+                'all_day' => 'sometimes|boolean',
                 'date' => 'required|date',
                 'closing_time' => 'required|date|before:date',
                 'price.*.description' => 'nullable|max:191',
@@ -131,12 +139,16 @@ class MensaCookController extends Controller
 
         $request->validate($rules);
 
+        $beforeMensa = $mensa->exists ? ['title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time, 'max_users' => $mensa->max_users, 'price' => $mensa->price, 'food_options' => $mensa->food_options, 'location' => $mensa->location, 'all_day' => $mensa->all_day, 'all_day' => $mensa->all_day] : [];
         $oldPrice = (float) $mensa->price;
         $newPrice = (float) $request->input('price.0.price');
         $notify = $oldPrice !== $newPrice;
 
         if ($isAdmin) {
             $mensa->title = $request->input('title');
+            $mensa->food_options = $request->input('food_options');
+            $mensa->location = $request->input('location');
+            $mensa->all_day = $request->boolean('all_day');
             $mensa->date = Carbon::parse($request->input('date'));
             $mensa->closing_time = Carbon::parse($request->input('closing_time'));
 
@@ -159,6 +171,11 @@ class MensaCookController extends Controller
         $mensa->save();
 
         $this->log($mensa, 'Mensa gewijzigd');
+        \App\Support\Audit::record($beforeMensa === [] ? 'mensa.created' : 'mensa.updated', $mensa, $beforeMensa, [
+            'title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time,
+            'max_users' => $mensa->max_users, 'price' => $mensa->price,
+            'food_options' => $mensa->food_options, 'location' => $mensa->location,
+        ]);
 
         if ($isAdmin) {
             $syncIds = [];
@@ -229,7 +246,7 @@ class MensaCookController extends Controller
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if($mensa->max_users <= 0) {
+        if($mensa->cancelled || $mensa->max_users <= 0) {
             return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Deze mensa is al geannuleerd!');
         }
 
@@ -237,8 +254,17 @@ class MensaCookController extends Controller
             return view('mensae.confirmcancel', compact('mensa'));
         }
 
-        $mensa->max_users = 0;
+        $before = ['cancelled' => (bool) $mensa->cancelled, 'max_users' => $mensa->max_users];
+        $days = max(0, (int) \App\Models\MensaSetting::value('cancellation_visibility_days', 1));
+        $mensa->capacity_before_cancellation = $mensa->max_users;
+        $mensa->cancelled = true;
+        $mensa->cancelled_at = now();
+        $mensa->visible_until = now()->addDays($days);
         $mensa->save();
+        \App\Support\Audit::record('mensa.cancelled', $mensa, $before, [
+            'cancelled' => true,
+            'visible_until' => $mensa->visible_until?->toISOString(),
+        ]);
 
         foreach($mensa->users as $user){
             if($user->user->email == null)

@@ -50,7 +50,16 @@ class MensaAdminController extends MensaCookController
         }
 
         $logs = $mensa->logs()->orderBy('created_at', 'DESC')->get();
-        return view('mensae.logs', compact('mensa', 'logs'));
+        $auditLogs = \App\Models\AuditLog::with('actor')
+            ->where(function ($query) use ($mensa) {
+                $query->where(function ($subject) use ($mensa) {
+                    $subject->where('subject_type', Mensa::class)
+                        ->where('subject_id', (string) $mensa->id);
+                })->orWhereJsonContains('metadata->mensa_id', $mensa->id);
+            })
+            ->latest('created_at')
+            ->get();
+        return view('mensae.logs', compact('mensa', 'logs', 'auditLogs'));
     }
 
     public function togglePaid(Request $request, $mensaId){
@@ -105,9 +114,16 @@ class MensaAdminController extends MensaCookController
 
         // Removing a main registration also removes its linked introductions.
         // Removing one introduction must not remove the other introductions.
+        \App\Support\Audit::record('mensa.signup.deleted', $mUser, ['deleted' => false], ['deleted' => true], ['mensa_id' => $mUser->mensa_id]);
         DB::transaction(function () use ($mUser) {
             if (!$mUser->is_intro) {
-                $mUser->intros()->delete();
+                MensaUser::where('mensa_id', $mUser->mensa_id)
+                    ->where('is_intro', true)
+                    ->where(function ($query) use ($mUser) {
+                        $query->where('intro_parent_user_id', $mUser->user_id)
+                            ->orWhere('user_id', $mUser->user_id);
+                    })
+                    ->delete();
             }
 
             $mUser->delete();
@@ -130,8 +146,8 @@ class MensaAdminController extends MensaCookController
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if($mensa->closed){
-            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Deze mensa is al gesloten!');
+        if($mensa->cancelled){
+            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('error', 'Deze mensa is geannuleerd!');
         }
 
         if($request->isMethod('get')){
@@ -173,7 +189,20 @@ class MensaAdminController extends MensaCookController
         Mail::to(config('mensa.contact.printer'))->send(new MensaState($mensa));
 
         $mensa->closed = true;
+        $mensa->closed_snapshot_at = now();
+        $mensa->closed_budget_snapshot = $mensa->budget();
+        $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        $cfoEmail = \App\Models\MensaSetting::value('cfo_email');
+        if (is_string($cfoEmail) && filter_var($cfoEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw('Mensa: ' . $mensa->title . "\nBudget at closing: €" . number_format($mensa->closed_budget_snapshot, 2) . "\nRegistrations at closing: " . $mensa->closed_signup_snapshot, function ($message) use ($cfoEmail, $mensa): void {
+                $message->to($cfoEmail)->subject('Mensa financial closing: ' . $mensa->title);
+            });
+        }
+        \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+            'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
+            'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
+        ]);
 
         // Log the printing of the state
         $this->log($mensa, 'Het wijzigen van de mensa is geblokkeerd i.v.m. het printen van de mensastaat');
@@ -231,7 +260,20 @@ class MensaAdminController extends MensaCookController
         }
 
         $mensa->closed = true;
+        $mensa->closed_snapshot_at = now();
+        $mensa->closed_budget_snapshot = $mensa->budget();
+        $mensa->closed_signup_snapshot = $mensa->users()->count();
         $mensa->save();
+        $cfoEmail = \App\Models\MensaSetting::value('cfo_email');
+        if (is_string($cfoEmail) && filter_var($cfoEmail, FILTER_VALIDATE_EMAIL)) {
+            Mail::raw('Mensa: ' . $mensa->title . "\nBudget at closing: €" . number_format($mensa->closed_budget_snapshot, 2) . "\nRegistrations at closing: " . $mensa->closed_signup_snapshot, function ($message) use ($cfoEmail, $mensa): void {
+                $message->to($cfoEmail)->subject('Mensa financial closing: ' . $mensa->title);
+            });
+        }
+        \App\Support\Audit::record('mensa.closed.manually', $mensa, ['closed' => false], [
+            'closed_budget_snapshot' => $mensa->closed_budget_snapshot,
+            'closed_signup_snapshot' => $mensa->closed_signup_snapshot,
+        ]);
 
         $this->log($mensa, 'Mensa gesloten voor wijzigingen');
         return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa gesloten voor aanpassingen!');
@@ -245,7 +287,7 @@ class MensaAdminController extends MensaCookController
             return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
         }
 
-        if ($mensa->closed || $mensa->isClosed()) {
+        if ($mensa->cancelled) {
             return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))
                 ->with('error', 'Deze mensa is al gesloten!');
         }
@@ -295,11 +337,17 @@ class MensaAdminController extends MensaCookController
                 $introUser->confirmed = true;
                 $introUser->mensa()->associate($lockedMensa);
                 $introUser->user()->associate($user);
+                $introUser->intro_parent_user_id = $user->id;
                 $introUser->confirmation_code = $confirmationCode;
                 $introUser->vegetarian = !empty($data['vegetarian']);
                 $introUser->allergies = $data['allergies'] ?? null;
                 $introUser->extra_info = $data['info'] ?? null;
                 $introUser->save();
+                \App\Support\Audit::record('mensa.intro.created', $introUser, [], [
+                    'parent_user_id' => $user->id,
+                    'allergies' => $introUser->allergies,
+                    'extra_info' => $introUser->extra_info,
+                ], ['mensa_id' => $lockedMensa->id]);
 
                 foreach (array_keys($data['option'] ?? []) as $optionId) {
                     $extraOption = $lockedMensa->extraOptions()->find($optionId);
