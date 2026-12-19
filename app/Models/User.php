@@ -51,8 +51,10 @@ class User extends Authenticatable
     {
         parent::boot();
         static::creating(function ($model) {
-           $model->{$model->getKeyName()} = (string) Str::uuid(); // Generate UUID
-         });
+            if (!$model->getKey()) {
+                $model->{$model->getKeyName()} = (string) Str::uuid();
+            }
+        });
     }
 }
 

@@ -6,16 +6,11 @@ use Illuminate\Database\Migrations\Migration;
 
 class CreateMensaUser extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up()
     {
         Schema::create('mensa_users', function (Blueprint $table) {
             $table->increments('id');
-            $table->string('lidnummer')->index();
+            $table->foreignUuid('user_id')->constrained('users');
             $table->integer('mensa_id')->unsigned()->index();
             $table->boolean('cooks');
             $table->boolean('dishwasher');
@@ -26,16 +21,10 @@ class CreateMensaUser extends Migration
             $table->boolean('paid')->default(false);
             $table->timestamps();
 
-            $table->foreign('lidnummer')->references('lidnummer')->on('users');
             $table->foreign('mensa_id')->references('id')->on('mensas');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
     public function down()
     {
         Schema::dropIfExists('mensa_users');

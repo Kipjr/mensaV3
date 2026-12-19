@@ -21,7 +21,7 @@
                 <div class="panel panel-default">
                     <div class="panel-heading">{{ $mensa->id == null ? 'Mensa aanmaken' : ('Mensa wijzigen van '.formatDate($mensa->date, false, false)) }}</div>
                     <div class="panel-body">
-                        @if($mensa->id != null && Auth::user()->mensa_admin)
+                        @if($mensa->id != null && (Auth::user()->mensa_admin || Auth::user()->service_user))
                             <div class="alert alert-info">
                                 <strong>Note:</strong> Bij het aanpassen van de prijs wordt iedereen die zich heeft ingeschreven op de hoogte gebracht.
                             </div>
@@ -31,7 +31,7 @@
                             <input type="hidden" name="edited" value="true" />
                             <div class="form-group">
                                 <label for="title">Titel:</label>
-                                <input id="title" name="title" value="{{ old('title', $mensa->title) }}" class="form-control"  />
+                                <input id="title" name="title" value="{{ old('title', $mensa->title) }}" class="form-control" @if(!Auth::user()->mensa_admin) readonly @endif />
 
                                 @if ($errors->has('title'))
                                     <span class="help-block">
@@ -71,7 +71,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="max_users">Max inschrijvingen:</label>
-                                <input id="max_users" type="number" name="max_users" value="{{ old('max_users', $mensa->max_users) }}" class="form-control" @notadmin readonly @endnotadmin />
+                                <input id="max_users" type="number" name="max_users" value="{{ old('max_users', $mensa->max_users) }}" class="form-control" @if(!Auth::user()->mensa_admin && !Auth::user()->service_user) readonly @endif />
 
                                 @if ($errors->has('max_users'))
                                     <span class="help-block">
@@ -90,20 +90,24 @@
                                                 <label class="input-group-addon mover">
                                                     <span class="glyphicon glyphicon-menu-hamburger"></span>
                                                 </label>
-                                                <input name="menu[@{{ $index }}][text]" value="@{{ item.text }}" class="form-control" />
+                                                <input name="menu[@{{ $index }}][text]" value="@{{ item.text }}" class="form-control" @if(!Auth::user()->mensa_admin) readonly @endif />
                                             </div>
                                         </div>
-                                        <div class="col-xs-4 col-sm-2">
-                                            <span class="btn btn-danger form-control" ng-click="mensaMenu.removeItem($index)">X</span>
+                                        @admin
+                                            <div class="col-xs-4 col-sm-2">
+                                                <span class="btn btn-danger form-control" ng-click="mensaMenu.removeItem($index)">X</span>
+                                            </div>
+                                        @endadmin
+                                    </div>
+                                </div>
+                                @admin
+                                    <div class="row">
+                                        <div class="col-xs-8 col-sm-10" ng-if="mensaMenu.items.length == 0">Voeg hier je menu toe! :)</div>
+                                        <div class="col-xs-4 col-sm-2" ng-class="mensaMenu.items.length != 0 ? 'col-xs-offset-8 col-sm-offset-10' : ''">
+                                            <span class="btn btn-success form-control" ng-click="mensaMenu.addNew()">+</span>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-xs-8 col-sm-10" ng-if="mensaMenu.items.length == 0">Voeg hier je menu toe! :)</div>
-                                    <div class="col-xs-4 col-sm-2" ng-class="mensaMenu.items.length != 0 ? 'col-xs-offset-8 col-sm-offset-10' : ''">
-                                        <span class="btn btn-success form-control" ng-click="mensaMenu.addNew()">+</span>
-                                    </div>
-                                </div>
+                                @endadmin
 
                                 @if ($errors->has('menu.*'))
                                     @foreach($errors->get('menu.*') as $error)
@@ -126,7 +130,8 @@
                                             <label class="input-group-addon">
                                                 <span class="glyphicon glyphicon-euro"></span>
                                             </label>
-                                            <input name="price[@{{ $index }}][price]" ng-value="@{{ price.price }}" type="number" step="0.05" class="form-control" @notadmin readonly @endnotadmin />
+                                            <input name="price[@{{ $index }}][price]" ng-value="@{{ price.price }}" type="number" step="0.05" class="form-control"
+                                                @if(Auth::user()->service_user) ng-readonly="$index > 0" @elseif(!Auth::user()->mensa_admin) readonly @endif />
                                         </div>
                                     </div>
                                     @admin

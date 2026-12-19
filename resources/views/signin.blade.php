@@ -22,7 +22,7 @@
                         <div class="row">
                             <form class="col-xs-12 col-md-8" method="POST">
                                 {{ csrf_field() }}
-                                @if($mensaUser->user->email == null && !Session::has('extra_lidnummer'))
+                                @if($mensaUser->user->email == null && !Session::has('extra_user_id'))
                                     <div class="form-group">
                                         <label for="email">Email:</label>
                                         <input id="email" type="email" name="email" value="{{ old('email', Auth::check()?Auth::user()->email:'') }}" class="form-control" />
@@ -89,13 +89,13 @@
                                     <input type="checkbox" id="dishwasher" name="dishwasher" class="form-check-input" {{ old('dishwasher', $mensaUser->dishwasher)?'checked':'' }} />
                                     <label for="dishwasher">Vrijwillig afwassen <span class="intro" style="{{ (isset($introUser) && $introUser->id==true)?'':'display: none;' }}">(met intro)</span></label>
                                 </div>
-                                @admin
+                                @if(Auth::user() && (Auth::user()->mensa_admin || Auth::user()->service_user))
                                     <div class="form-group">
                                         <input type="checkbox" id="cooks" name="cooks" class="form-check-input" {{ old('cooks', $mensaUser->cooks)?'checked':'' }} />
                                         <label for="cooks">Koker</label>
                                     </div>
-                                @endadmin
-                                <input type="submit" value="{{ (!$mensaUser->id)?'Inschrijven':'Inschrijving aanpassen' }}" class="btn btn-primary" />&nbsp;&nbsp;<a href="{{ (Auth::check() && Auth::user()->mensa_admin)?route('mensa.signins', ['mensaId' => $mensaUser->mensa->id]):route('home') }}" class="btn btn-default">Terug</a>
+                                @endif
+                                <input type="submit" value="{{ (!$mensaUser->id)?'Inschrijven':'Inschrijving aanpassen' }}" class="btn btn-primary" />&nbsp;&nbsp;<a href="{{ (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user))?route('mensa.signins', ['mensaId' => $mensaUser->mensa->id]):route('home') }}" class="btn btn-default">Terug</a>
                             </form>
                             <script type="text/javascript">
                                 $("#intro").click(function(){

@@ -12,9 +12,9 @@
                 <th>Bevestigd</th>
                 <th>Naam</th>
                 <th>Allergie&euml;n & extra info</th>
-                @admin <th>Betaald</th> @else <th></th> @endadmin
+                @if(Auth::user()->mensa_admin || Auth::user()->service_user) <th>Betaald</th> @else <th></th> @endif
                 <th>Inschrijftijd</th>
-                @admin <th>Acties</th> @else <th></th> @endadmin
+                @if(Auth::user()->mensa_admin || Auth::user()->service_user) <th>Acties</th> @else <th></th> @endif
             </tr>
         </thead>
         <tbody>
@@ -27,8 +27,7 @@
                     </td>
                     <td>
                         @if($mUser->is_intro)Intro van @endif
-                        {{ $mUser->name }}<br />
-                        {{ $mUser->phonenumber }}
+                        {{ $mUser->name }}
                     </td>
                     <td>
                         <div class="labels">
@@ -50,19 +49,19 @@
                         @endif
                         &nbsp;
                     </td>
-                    @admin
+                    @if(Auth::user()->mensa_admin || Auth::user()->service_user)
                         @if($mUser->isStaff())
                             <td>&nbsp;</td>
                         @elseif($mUser->price() == $mUser->paid)
-                            <td><button data-id="{{ $mUser->id }}" class="btn btn-success btn-paid {{ ($mensa->closed || !Auth::user()->mensa_admin)?'disabled':'' }}">&euro;{{ number_format($mUser->price(), 2) }}</button></td>
+                            <td><button data-id="{{ $mUser->id }}" class="btn btn-success btn-paid {{ $mensa->closed ? 'disabled' : '' }}">&euro;{{ number_format($mUser->price(), 2) }}</button></td>
                         @else
-                            <td><button data-id="{{ $mUser->id }}" class="btn btn-{{ ($mUser->price() < $mUser->paid)?'warning':'danger' }} btn-paid {{ ($mensa->closed || !Auth::user()->mensa_admin)?'disabled':'' }}">&euro;{{ number_format($mUser->price() - $mUser->paid, 2) }}</button></td>
+                            <td><button data-id="{{ $mUser->id }}" class="btn btn-{{ ($mUser->price() < $mUser->paid)?'warning':'danger' }} btn-paid {{ $mensa->closed ? 'disabled' : '' }}">&euro;{{ number_format($mUser->price() - $mUser->paid, 2) }}</button></td>
                         @endif
                     @else
                         <td></td>
-                    @endadmin
+                    @endif
                     <td>{{ $mUser->created_at }}</td>
-                    @admin
+                    @if(Auth::user()->mensa_admin || Auth::user()->service_user)
                         <td>
                             @if(!$mensa->closed)
                                 <div class="btn-group-vertical">
@@ -78,7 +77,7 @@
                         </td>
                     @else
                         <td></td>
-                    @endadmin
+                    @endif
                 </tr>
             @empty
                 <tr>
@@ -87,7 +86,7 @@
             @endforelse
         </tbody>
     </table>
-    @if(!$mensa->closed && Auth::user()->mensa_admin)
+    @if(!$mensa->closed && (Auth::user()->mensa_admin || Auth::user()->service_user))
         <script type="text/javascript">
             $.ajaxSetup({
                 headers: {

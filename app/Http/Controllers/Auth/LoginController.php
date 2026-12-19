@@ -34,91 +34,127 @@ class LoginController extends Controller
         }
         if($request->isMethod('post')){
             if(env('APP_ENV') == 'local' && env('APP_OFFLINE')==1 ){
-                    $user=User::where('username',env('APP_DEBUG_USERNAME'))->first();
+                    $user = User::find(env('APP_DEBUG_USER_ID'));
+
+                    if (!$user) {
+                        abort(403);
+                    }
+
                     Auth::login($user, false);
+                    $request->session()->regenerate();
+
                     return redirect(route('home'));
             } else {
             return Socialite::driver('azure')->with([
                 'prompt'        => 'select_account',
-                'whr'           =>config('service.azure.tenant_domain'),
-                'domain_hint'   =>config('service.azure.tenant_domain')
+                'whr'           =>config('services.azure.tenant_domain'),
+                'domain_hint'   =>config('services.azure.tenant_domain')
                 ])->redirect(route('home'));
             }
         }
     }
 
 
-    public function callback() {
-        $azureUser = Socialite::driver('azure')->user();
+    public function callback(Request $request)
+    {
         try {
-            $azureUserInfo =  new AzureUserInfo;
-            $azureUserInfo->GetUserInfo($azureUser->token);
-            /*
-            App\Helpers\MSGraphAPI\User Object
-            (
-                [id] => USER_GUID
-                [displayName] => FirstName LastName
-                [surname] => LastName
-                [givenName] => FirstName
-                [description] => xx-yyy
-                [userPrincipalName] => shortname@domain.nl
-                [email] => real_email
-                [onPremisesSamAccountName] => shortname
-                [employeeId] => 123123123
-                [employeeNumber] => xx-yyy
-                [isAdmin] => //to be determined
-                [isUser] =>  //to be determined
-            )
-            */
-            $azureAppInfo = new AzureAppInfo;
+            $azureUser = Socialite::driver('azure')->user();
+
+            $azureUserInfo = new AzureUserInfo();
+            $azureUserInfo->getUserInfo($azureUser->token);
+
+            $azureAppInfo = new AzureAppInfo();
             $roles = $azureAppInfo->getAssignedRoles($azureUserInfo->id);
-            $azureUserInfo->isUser=$roles['isUser'];
-            $azureUserInfo->isAdmin=$roles['isAdmin'];
+
+            // An authenticated Entra identity is not sufficient. The user must
+            // have the application's isUser role, directly or through a group.
+            if (!($roles['isUser'] ?? false)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')
+                    ->with('error', 'Your account does not have access to this application.');
+            }
+
+            if (!is_string($azureUserInfo->id) || !Str::isUuid($azureUserInfo->id) || empty($azureUserInfo->displayName)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')
+                    ->with('error', 'Your Entra account is missing a required user attribute.');
+            }
 
             User::upsert(
-                [  'id' => $azureUserInfo->id,
-                   'lidnummer' => $azureUserInfo->employeeNumber,
-                    'email'     => $azureUserInfo->email,
-                    'name'      => $azureUserInfo->displayName,
-                ], ['lidnummer','email']
+                [[
+                    'id' => $azureUserInfo->id,
+                    'email' => $azureUserInfo->email,
+                    'name' => $azureUserInfo->displayName,
+                ]],
+                ['id'],
+                ['email', 'name']
             );
-            $user = User::where('lidnummer', $azureUserInfo->employeeNumber)->first();
-            $user->mensa_admin = $azureUserInfo->isAdmin;
+
+            $user = User::findOrFail($azureUserInfo->id);
+            $user->mensa_admin = (bool) ($roles['isAdmin'] ?? false);
             $user->save();
+
             Auth::login($user);
-        } catch (Exception $e) {
-            return view('login', ['msg' => 'Something went wrong, contact '.config('mensa.contact.mail').' for more information']);
+            $request->session()->regenerate();
+        } catch (\Throwable $exception) {
+            report($exception);
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')
+                ->with('error', 'Sign-in failed. Contact the application administrator.');
         }
+
         return redirect(route('home'));
     }
 
-    public function loginByToken($token){
-        $serviceUsers = config('mensa.service_users.users', []);
+    public function loginByToken(Request $request, $token)
+    {
+        $allowedIps = array_filter(config('mensa.service_users.whitelisted_ips', []));
 
-        foreach($serviceUsers as $serviceUser){
-            if($token == $serviceUser['token']){
-                try {
-                    $user = User::findOrFail($serviceUser['lidnummer']);
-                } catch(ModelNotFoundException $e){
-                    $user = new User();
-                    $user->lidnummer = $serviceUser['lidnummer'];
-                }
+        if (!in_array($request->ip(), $allowedIps, true)) {
+            abort(403);
+        }
 
-                $user->service_user = true;
-                $user->mensa_admin = true;
-                $user->email = $serviceUser['lidnummer'];
-                $user->name = $serviceUser['name'];
-                $user->save();
-                Auth::login($user, false);
+        foreach (config('mensa.service_users.users', []) as $serviceUser) {
+            $configuredToken = $serviceUser['token'] ?? null;
+
+            if (!is_string($configuredToken) || $configuredToken === '' || !hash_equals($configuredToken, (string) $token)) {
+                continue;
             }
+
+            $user = User::where('service_key', $serviceUser['key'])->where('service_user', true)->first();
+
+            if (!$user) {
+                $user = new User();
+                $user->service_key = $serviceUser['key'];
+            }
+
+            $user->service_user = true;
+            $user->mensa_admin = false;
+            $user->email = null;
+            $user->service_key = $serviceUser['key'];
+            $user->name = $serviceUser['name'];
+            $user->save();
+
+            Auth::login($user, false);
+            $request->session()->regenerate();
+
+            return redirect()->route('home');
         }
 
-        return redirect(route('home'));
+        abort(404);
     }
-
 
     public function logout(){
-        if(Auth::check() && !Auth::user()->user_service) {
+        if(Auth::check() && !Auth::user()->service_user) {
             Auth::logout();
         }
         return redirect(route('home'));

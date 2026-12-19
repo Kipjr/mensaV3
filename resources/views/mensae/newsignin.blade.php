@@ -19,7 +19,7 @@
                     <label for="searchbar">Naam:</label>
                     <input id="searchbar" type="text" ng-model="search.name" ng-change="requestUsers()" ng-model-options="{ debounce: 500 }" placeholder="Naam" value="{{ old('name', '') }}" class="form-control typeahead" />
                     <div id="namesearch">
-                        <div class="user-result" ng-repeat="user in search.users" ng-click="click(user.name, user.lidnummer)">
+                        <div class="user-result" ng-repeat="user in search.users" ng-click="click(user.name, user.id)">
                             @{{ user.name }}
                         </div>
                     </div>
@@ -29,12 +29,12 @@
         <div class="row">
             <form method="POST" action="" class="pull-left">
                 {{ csrf_field() }}
-                <input type="hidden" name="lidnummer" value="@{{ search.submitLidnummer }}" />
+                <input type="hidden" name="user_id" value="@{{ search.submitUserId }}" />
                 <input type="submit" class="btn btn-primary" value="Schrijf @{{ search.submitName }} in" disabled="disabled" />
             </form>
             <form method="POST" action="" class="pull-left">
                 {{ csrf_field() }}
-                <input type="hidden" name="lidnummer" value="@{{ search.submitLidnummer }}" />
+                <input type="hidden" name="user_id" value="@{{ search.submitUserId }}" />
                 <input type="hidden" name="bulk" value="true" />
                 &nbsp;&nbsp;&nbsp;
                 <input type="submit" class="btn btn-primary" value="Schrijf (meerdere) intros voor @{{ search.submitName }} in" disabled="disabled" />
@@ -46,7 +46,7 @@
             .controller('UserSearch', function($scope, $http) {
                 var search = this;
                 search.name = '';
-                search.submitLidnummer = '';
+                search.submitUserId = '';
                 search.submitName = '';
                 search.users = [];
                 search.hasFocus = false;
@@ -57,9 +57,9 @@
                         })
                 };
 
-                $scope.click = function(name, lidnummer){
+                $scope.click = function(name, userId){
                     search.name = name;
-                    search.submitLidnummer = lidnummer;
+                    search.submitUserId = userId;
                     search.submitName = name;
                     $("input[type='submit']").attr('disabled', null);
                 };

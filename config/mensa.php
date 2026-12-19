@@ -2,8 +2,8 @@
 
 return [
     'default' => [
-        'name' => env('MENSA_DEFAULT_NAME', ''),
-        'price' => env('MENSA_DEFAULT_PRICE', 3.50),
+        'name' => env('MENSA_DEFAULT_NAME', 'Mensa met betaalde afwas'),
+        'price' => env('MENSA_DEFAULT_PRICE', 4.50),
         'max_users' => env('MENSA_DEFAULT_MAX_USERS', 42),
         'start_time' => env('MENSA_DEFAULT_START_TIME', '18:30'),
         'closing_time' => env('MENSA_DEFAULT_CLOSING_TIME', '16:00'),
@@ -37,7 +37,7 @@ return [
             'split_1_per_x_guests' => env('MENSA_CONSUMPTIONS_DISHWASHER_SPLIT_1_PER_X_GUESTS', 6),
             'max' => env('MENSA_CONSUMPTIONS_DISHWASHER_MAX', 6),
         ],
-        'price' => env('MENSA_CONSUMPTIONS_PRICE'),
+        'price' => env('MENSA_CONSUMPTIONS_PRICE', 1.00),
     ],
 
     'url' => [
@@ -47,17 +47,20 @@ return [
     'service_users' => [
         'users' => [
             [
-                'lidnummer' => 'bar_soos',
+                'key' => 'bar_soos',
                 'name' => 'Bar soos',
                 'token' => env('MENSA_ACCOUNTURL_BAR001'),
             ],
             [
-                'lidnummer' => 'bar_fz',
+                'key' => 'bar_fz',
                 'name' => 'Bar filmzaal',
                 'token' => env('MENSA_ACCOUNTURL_BAR002'),
             ]
         ],
-        'whitelisted_ips' => explode(',', env('MENSA_ACCOUNT_WHITELIST_IPS')),
+        'whitelisted_ips' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('MENSA_ACCOUNT_WHITELIST_IPS', '127.0.0.1'))
+        ))),
     ],
 
 ];
