@@ -24,9 +24,6 @@ class Mensa extends Model
 
     protected static function booted(): void
     {
-
-
-
       static::creating(function (Mensa $mensa) {
             $mensa->public_id ??= (string) Str::uuid();
             if (!$mensa->settings_snapshot) {
@@ -62,12 +59,8 @@ class Mensa extends Model
     public function isCancelled(): bool
     {
         return (bool) $this->cancelled;
-    }
+    }        
 
-    protected static function booted(): void
-    {
-        
-    }
     public function settingValue(string $key)
     {
         return data_get($this->settings_snapshot ?? [], $key, config('mensa.' . $key));
