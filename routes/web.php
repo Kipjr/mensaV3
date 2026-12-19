@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/page/{page}', [HomeController::class, 'index'])->name('home.page');
 
+Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics.index');
+Route::get('/statistics/financial', [StatisticsController::class, 'financial'])->middleware('IsOperator')->name('statistics.financial');
+
 Route::get('faq', [FaqController::class, 'view'])->name('faq');
 Route::get('faq/list', [FaqController::class, 'listFaqs'])->name('faq.list');
 Route::match(['get', 'post'], 'faq/add',  [FaqController::class, 'edit'])->name('faq.add');
