@@ -237,7 +237,7 @@ class MensaWorkflowController extends Controller
         $mensa->load('users.user');
         foreach ($mensa->users as $registration) {
             if ($registration->user?->email) {
-                Mail::to($registration->user)->send(new \\App\\Mail\\MensaCancelled($registration));
+                Mail::to($registration->user)->send(new \App\Mail\MensaCancelled($registration));
             }
         }
 
