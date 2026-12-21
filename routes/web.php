@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Http\\Controllers\\Admin\\MensaSettingsController;
-use App\\Http\\Controllers\\Auth\\LoginController as AuthLoginController;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Controllers\Admin\MensaSettingsController;
+use App\Http\Controllers\Auth\LoginController as AuthLoginController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
