@@ -234,7 +234,14 @@ class MensaWorkflowController extends Controller
             ]);
         });
 
-        return back()->with('info', 'Mensa cancelled.');
+        $mensa->load('users.user');
+        foreach ($mensa->users as $registration) {
+            if ($registration->user?->email) {
+                Mail::to($registration->user)->send(new \App\Mail\MensaCancelled($registration));
+            }
+        }
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensaId])->with('info', 'Mensa cancelled.');
     }
 
     public function uncancel(Request $request, int $mensaId)

@@ -41,7 +41,10 @@
                     <button type="submit" class="btn btn-success">Undo cancellation</button>
                 </form>
             @else
-                <a class="btn btn-danger" href="{{ route('mensa.cancel', ['mensaId' => $mensa->id]) }}">Cancel Mensa</a>
+                <form method="POST" action="{{ route('mensa.workflow.cancel', ['mensaId' => $mensa->id]) }}" style="display:inline">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-danger">Cancel Mensa</button>
+                </form>
             @endif
         </div>
     @endif
