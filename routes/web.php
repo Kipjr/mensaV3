@@ -242,26 +242,26 @@ Route::prefix('mensa')->group(function () {
 
 if (config('app.debug', false)) {
     Route::get('/mailexample/1', function () {
-        $mensaUser = \\App\\Models\\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
+        $mensaUser = \App\Models\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
 
-        return new \\App\\Mail\\SigninConformation($mensaUser);
+        return new \App\Mail\SigninConformation($mensaUser);
     });
 
     Route::get('/mailexample/2', function () {
-        $mensaUser = \\App\\Models\\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
+        $mensaUser = \App\Models\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
 
-        return new \\App\\Mail\\SigninConfirmed($mensaUser);
+        return new \App\Mail\SigninConfirmed($mensaUser);
     });
 
     Route::get('/mailexample/3', function () {
-        $mensaUser = \\App\\Models\\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
+        $mensaUser = \App\Models\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
 
-        return new \\App\\Mail\\SigninCancelled($mensaUser);
+        return new \App\Mail\SigninCancelled($mensaUser);
     });
 
     Route::get('/mailexample/4', function () {
-        $mensaUser = \\App\\Models\\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
+        $mensaUser = \App\Models\MensaUser::where('is_intro', '0')->latest()->firstOrFail();
 
-        return new \\App\\Mail\\MensaCancelled($mensaUser);
+        return new \App\Mail\MensaCancelled($mensaUser);
     });
 }
