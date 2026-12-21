@@ -5,7 +5,7 @@
     <div class="container">
         <div class="row">
             <div class="col-xs-12">
-                <form method="POST" action="{{ route('mensa.cancel', ['mensaId' => $mensa->id]) }}" class="panel panel-warning">
+                <form method="POST" action="{{ route('mensa.workflow.cancel', ['mensaId' => $mensa->id]) }}" class="panel panel-warning">
                     <div class="panel-heading">
                         Weet je zeker dat je de mensa op {{ formatDate($mensa->date) }} wilt annuleren?
                     </div>

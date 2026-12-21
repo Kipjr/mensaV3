@@ -226,6 +226,7 @@ Route::prefix('mensa')->group(function () {
     Route::match(['get', 'post'], '/{mensaId}/printstate', [MensaAdminController::class, 'printState'])->name('mensa.printstate');
     Route::get('/{mensaId}/logs', [MensaAdminController::class, 'showLogs'])->name('mensa.logs');
     Route::post('/{mensaId}/close', [MensaAdminController::class, 'closeMensa'])->name('mensa.close');
+    Route::get('/{mensaId}/cancel', [MensaCookController::class, 'cancelMensa'])->name('mensa.cancel');
     Route::match(['get', 'post'], '/{mensaId}/reopen', [MensaAdminController::class, 'openMensa'])->name('mensa.open');
 });
 
