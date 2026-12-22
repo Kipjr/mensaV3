@@ -239,41 +239,51 @@ class MensaCookController extends Controller
             ->with('info', 'Mensa aangemaakt/gewijzigd!');
     }
 
-    public function cancelMensa(Request $request, $mensaId){
-        try {
-            $mensa = Mensa::findOrFail($mensaId);
-        } catch(ModelNotFoundException $e){
-            return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
+
+    /**
+     * Submit a request to cook for a publicly identified Mensa.
+     */
+    public function requestCook(Request $request, string $publicId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::query()->where('public_id', $publicId)->firstOrFail();
+        $cookService->request($mensa, $request->user());
+
+        return back()->with('info', 'Your cook request was sent for approval.');
+    }
+
+    /**
+     * Display or update the cook's menu and description.
+     */
+    public function editAsCook(Request $request, int $mensaId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $cookService->assertCookCanEdit($mensa, (int) $request->user()->id);
+
+        if ($request->isMethod('get')) {
+            return view('mensae.cook-edit', compact('mensa'));
         }
 
-        if($mensa->cancelled || $mensa->max_users <= 0) {
-            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Deze mensa is al geannuleerd!');
-        }
-
-        if($request->isMethod("get")){
-            return view('mensae.confirmcancel', compact('mensa'));
-        }
-
-        $before = ['cancelled' => (bool) $mensa->cancelled, 'max_users' => $mensa->max_users];
-        $days = max(0, (int) \App\Models\MensaSetting::value('cancellation_visibility_days', 1));
-        $mensa->capacity_before_cancellation = $mensa->max_users;
-        $mensa->cancelled = true;
-        $mensa->cancelled_at = now();
-        $mensa->visible_until = now()->addDays($days);
-        $mensa->save();
-        \App\Support\Audit::record('mensa.cancelled', $mensa, $before, [
-            'cancelled' => true,
-            'visible_until' => $mensa->visible_until?->toISOString(),
+        $validated = $request->validate([
+            'title' => 'required|string|max:191',
+            'description' => 'nullable|string|max:5000',
+            'menu' => 'sometimes|array',
+            'menu.*' => 'nullable|string|max:191',
         ]);
 
-        foreach($mensa->users as $user){
-            if($user->user->email == null)
-                continue;
+        $cookService->updateDetails($mensa, $validated);
 
-            Mail::to($user->user)->send(new MensaCancelled($user));
-        }
-
-        $this->log($mensa, 'Mensa geannuleerd');
-        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa geannuleerd!');
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id])
+            ->with('info', 'Mensa details updated.');
     }
-}
+
+    /**
+     * Confirm cook details and lock further cook edits.
+     */
+    public function confirmCook(Request $request, int $mensaId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $cookService->confirm($mensa, (int) $request->user()->id);
+
+        return back()->with('info', 'Cook details confirmed. Further editing is locked.');
+    }
+}\n
