@@ -50,6 +50,7 @@ class MensaController extends Controller
     public function calendar(string $publicId): RedirectResponse
     {
         $mensa = Mensa::query()->where('public_id', $publicId)->firstOrFail();
+        $this->ensurePubliclyVisible($mensa);
 
         return redirect()->away($mensa->calendarUrl());
     }
