@@ -286,4 +286,4 @@ class MensaCookController extends Controller
 
         return back()->with('info', 'Cook details confirmed. Further editing is locked.');
     }
-}\n
+}
