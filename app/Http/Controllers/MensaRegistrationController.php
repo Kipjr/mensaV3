@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Mensa;
 use App\Models\MensaUser;
-use Illuminate\Support\Facades\Auth;
 
 class MensaRegistrationController extends Controller
 {
@@ -13,12 +12,12 @@ class MensaRegistrationController extends Controller
         $this->middleware('auth');
     }
 
-    public function mySignups(int $mensaId)
+    public function mySignups(\Illuminate\Http\Request $request, int $mensaId)
     {
         $mensa = Mensa::findOrFail($mensaId);
         $registrations = MensaUser::query()
             ->where('mensa_id', $mensa->id)
-            ->where('user_id', Auth::id())
+            ->where('user_id', $request->user()->id)
             ->orderBy('is_intro')
             ->get();
 
