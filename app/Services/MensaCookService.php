@@ -144,13 +144,18 @@ class MensaCookService
     public function approve(MensaUser $registration, int $approvedBy): void
     {
         DB::transaction(function () use ($registration, $approvedBy): void {
+            $lockedMensa = Mensa::query()
+                ->lockForUpdate()
+                ->findOrFail($registration->mensa_id);
+
             $locked = MensaUser::query()
+                ->where('mensa_id', $lockedMensa->id)
                 ->whereKey($registration->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             abort_unless($locked->cook_requested, 409, 'No cook request is pending.');
-            abort_if($locked->mensa->cancelled || $locked->mensa->archived_at, 409, 'This Mensa is not active.');
+            abort_if($lockedMensa->cancelled || $lockedMensa->archived_at, 409, 'This Mensa is not active.');
 
             $before = ['cook_requested' => $locked->cook_requested, 'cooks' => $locked->cooks];
             $locked->forceFill([
