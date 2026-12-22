@@ -44,6 +44,10 @@ class MensaAdminController extends MensaCookController
             'newSignin',
             'requestUserLookup',
             'bulkSignin',
+            'approveCook',
+            'cancelMensa',
+            'cancel',
+            'uncancel',
         ]);
     }
 
