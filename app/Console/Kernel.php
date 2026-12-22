@@ -30,11 +30,16 @@ class Kernel extends ConsoleKernel
         $schedule->command('users:deleteunconfirmed')
             ->everyFiveMinutes();
 
-        // Create a new mensa two weeks in advance
+        // Generate the weekly Mensa three weeks ahead (Monday is the default weekly slot).
         $schedule->command('mensa:autocreate')
-            ->weekdays()
-            ->daily()
+            ->weeklyOn((int) config('mensa.autocreate_weekday', 1), '00:05')
+            ->withoutOverlapping()
             ->evenInMaintenanceMode();
+
+        // Close registrations and archive cancellations after their configured visibility period.
+        $schedule->command('mensa:process-lifecycle')
+            ->everyMinute()
+            ->withoutOverlapping();
     }
 
     /**

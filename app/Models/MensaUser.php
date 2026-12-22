@@ -20,7 +20,9 @@ class MensaUser extends Model
     }
 
     public function intros(){
-        return $this->hasMany('App\Models\MensaUser', 'user_id', 'user_id')->where('mensa_id', $this->mensa->id)->where('is_intro', '1');
+        return $this->hasMany(self::class, 'intro_parent_user_id', 'user_id')
+            ->where('mensa_id', $this->mensa_id)
+            ->where('is_intro', true);
     }
 
     public function mainUser(){

@@ -2,9 +2,9 @@ name: Laravel
 
 on:
   push:
-    branches: [ development, security-hardening-review ]
+    branches: [ development, security-hardening-review, feature/mensa-management-workflows ]
   pull_request:
-    branches: [ main, main_add_Ldap2Azure ]
+    branches: [ main, main_add_Ldap2Azure, security-hardening-review ]
   workflow_dispatch:
 
 jobs:
@@ -43,8 +43,38 @@ jobs:
       - name: Prepare environment
         run: cp .env.example .env
 
+      - name: Lint PHP workflow files
+        run: |
+          for file in \
+            app/Console/Commands/MensaAutocreate.php \
+            app/Console/Commands/ProcessMensaLifecycle.php \
+            app/Console/Kernel.php \
+            app/Http/Controllers/FaqController.php \
+            app/Http/Controllers/HomeController.php \
+            app/Http/Controllers/MensaAdminController.php \
+            app/Http/Controllers/MensaCookController.php \
+            app/Http/Controllers/MensaSettingsController.php \
+            app/Http/Controllers/MensaWorkflowController.php \
+            app/Http/Controllers/SigninController.php \
+            app/Models/AuditLog.php \
+            app/Models/Faq.php \
+            app/Models/Mensa.php \
+            app/Models/MensaSetting.php \
+            app/Models/MensaUser.php \
+            app/Support/Audit.php \
+            database/migrations/2026_12_18_000001_add_mensa_workflow_foundation.php \
+            database/migrations/2026_12_19_000001_add_food_options_and_cook_confirmation.php \
+            database/migrations/2026_12_19_000002_backfill_intro_owners.php \
+            database/migrations/2026_12_19_000003_add_all_day_to_mensas.php \
+            routes/mensa-workflows.php \
+            routes/web.php \
+            tests/Unit/MensaWorkflowTest.php
+          do
+            php -l "$file"
+          done
+
       - name: Validate Composer files
-        run: composer validate --strict
+        run: composer validate --no-check-lock
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist

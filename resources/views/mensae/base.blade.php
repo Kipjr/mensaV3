@@ -29,7 +29,10 @@
                                 <a href="{{ route('mensa.printstate', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensastaat printen</a>
                             @endadmin
                             @if(!$mensa->closed && $mensa->max_users > 0 && (Auth::user()->mensa_admin || Auth::user()->service_user))
-                                <a href="{{ route('mensa.cancel', ['mensaId' => $mensa->id]) }}" class="btn btn-default">Mensa annuleren</a>
+                                <form method="POST" action="{{ route('mensa.workflow.cancel', ['mensaId' => $mensa->id]) }}" style="display:inline">
+                                    {{ csrf_field() }}
+                                    <button type="submit" class="btn btn-default">Mensa annuleren</button>
+                                </form>
                             @endif
                         </div>
                     </div>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Models\Faq;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -47,10 +48,12 @@ class FaqController extends Controller
             'answer' => 'required',
         ]);
 
+        $before = $faq->exists ? ['question' => $faq->question, 'answer' => $faq->answer] : [];
         $faq->question = $request->get('question');
         $faq->answer = $request->get('answer');
         $faq->lastEditedBy()->associate(Auth::user());
         $faq->save();
+        Audit::record($before === [] ? 'faq.created' : 'faq.updated', $faq, $before, ['question' => $faq->question, 'answer' => $faq->answer]);
 
         return redirect(route('faq.list'))->with('info', 'FAQ toegevoegd/aangepast!');
     }
@@ -70,6 +73,7 @@ class FaqController extends Controller
             return view('faq.confirmdelete', compact('faq'));
         }
 
+        Audit::record('faq.deleted', $faq, ['question' => $faq->question, 'answer' => $faq->answer], []);
         $faq->delete();
 
         return redirect(route('faq.list'))->with('info', 'FAQ verwijderd!');

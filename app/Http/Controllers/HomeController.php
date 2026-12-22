@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Mensa;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
@@ -30,7 +31,17 @@ class HomeController extends Controller
 
         $page = intval($page);
 
-        $mensae = Mensa::whereBetween('date', array(Carbon::today()->addWeeks($page*2), Carbon::today()->addWeeks($page*2+2)))->orderBy('date', 'ASC')->get();
+        $query = Mensa::whereBetween('date', [Carbon::today()->addWeeks($page * 2), Carbon::today()->addWeeks($page * 2 + 2)]);
+
+        if (!Auth::check() || (!Auth::user()->mensa_admin && !Auth::user()->service_user)) {
+            $query->whereNull('archived_at')
+                ->where(function ($visibility) {
+                    $visibility->where('cancelled', false)
+                        ->orWhere('visible_until', '>', now());
+                });
+        }
+
+        $mensae = $query->orderBy('date', 'ASC')->get();
         return view('home', compact('mensae', 'page'));
     }
 }

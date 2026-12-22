@@ -65,6 +65,12 @@
                         <td>
                             @if(!$mensa->closed)
                                 <div class="btn-group-vertical">
+                                    @if($mUser->cook_requested)
+                                        <form method="POST" action="{{ route('mensa.cook.approve', ['mensaId' => $mUser->mensa_id, 'mensaUserId' => $mUser->id]) }}">
+                                            {{ csrf_field() }}
+                                            <button type="submit" class="btn btn-xs btn-success">Approve cook</button>
+                                        </form>
+                                    @endif
                                     <a href="{{ route('mensa.editsignin', ['mensaId' => $mUser->mensa_id, 'userId' => $mUser->id]) }}" class="btn btn-xs btn-default">Wijzigen</a>
                                     <a href="{{ route('mensa.removesignin', ['mensaId' => $mUser->mensa_id, 'userId' => $mUser->id]) }}" class="btn btn-xs btn-default">Uitschrijven</a>
                                 </div>
@@ -76,7 +82,11 @@
                             @endif
                         </td>
                     @else
-                        <td></td>
+                        <td>
+                            @if(Auth::id() === $mUser->user_id && !$mensa->isClosed())
+                                <a href="{{ route('mensa.editsignin', ['mensaId' => $mUser->mensa_id, 'userId' => $mUser->id]) }}" class="btn btn-xs btn-default">Wijzigen</a>
+                            @endif
+                        </td>
                     @endif
                 </tr>
             @empty

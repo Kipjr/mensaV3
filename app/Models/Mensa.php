@@ -6,18 +6,61 @@ use App\Services\MensaSettingService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Mensa extends Model
 {
-    protected $casts = ['settings_snapshot' => 'array'];
+    protected $casts = [
+        'date' => 'datetime',
+        'closing_time' => 'datetime',
+        'cancelled' => 'boolean',
+        'all_day' => 'boolean',
+        'cancelled_at' => 'datetime',
+        'visible_until' => 'datetime',
+        'archived_at' => 'datetime',
+        'closed_snapshot_at' => 'datetime',
+        'settings_snapshot' => 'array'
+    ];
+
     protected static function booted(): void
     {
-        static::creating(function (Mensa $mensa) {
+      static::creating(function (Mensa $mensa) {
+            $mensa->public_id ??= (string) Str::uuid();
             if (!$mensa->settings_snapshot) {
                 $mensa->settings_snapshot = app(MensaSettingService::class)->snapshot();
             }
         });
     }
+
+    public function auditLogs()
+    {
+        return $this->morphMany(AuditLog::class, 'subject');
+    }
+
+    public function calendarUrl(): string
+    {
+        $start = $this->date->copy();
+        $end = $start->copy()->addMinutes(90);
+        $timezone = config('app.timezone', 'UTC');
+        $dates = $this->all_day
+            ? $start->format('Ymd') . '/' . $start->copy()->addDay()->format('Ymd')
+            : $start->format('Ymd\\THis') . '/' . $end->format('Ymd\\THis');
+        $details = trim(($this->description ?? '') . "\n" . route('mensa.public', ['publicId' => $this->public_id]));
+
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' . http_build_query([
+            'text' => $this->title,
+            'dates' => $dates,
+            'ctz' => $timezone,
+            'details' => $details,
+            'location' => $this->location ?? '',
+        ]);
+    }
+
+    public function isCancelled(): bool
+    {
+        return (bool) $this->cancelled;
+    }        
+
     public function settingValue(string $key)
     {
         return data_get($this->settings_snapshot ?? [], $key, config('mensa.' . $key));
@@ -51,7 +94,7 @@ class Mensa extends Model
     }
 
     public function isClosed(){
-        return $this->closed || strtotime($this->closing_time) < time();
+        return $this->closed || $this->cancelled || $this->closing_time <= now();
     }
 
     public function menuItems(){

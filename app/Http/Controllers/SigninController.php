@@ -221,8 +221,9 @@ class SigninController extends Controller
     /* @var $introUser MensaUser */
     private function handleSignin(Request $request, $mensaUser, $introUser = null, $restoreMain = false, $restoreIntro = false){
         $mensa = $mensaUser->mensa;
-        // We check if the Mensa isn't closed yet
-        if($mensa->closed || $mensa->isClosed() && !(Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user))){
+        // Cancellation always blocks registrations. Admins/operators may still add users after closing.
+        $canManageClosedMensa = Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user);
+        if ($mensa->cancelled || (($mensa->closed || $mensa->isClosed()) && !$canManageClosedMensa)) {
             $route = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) ?
                 route('mensa.signins', ['mensaId' => $mensa->id]) :
                 route('home');
@@ -258,6 +259,24 @@ class SigninController extends Controller
             ]);
         }
 
+
+        $isNewIntro = $introUser && (!$introUser->exists || $restoreIntro);
+        $beforeIntro = $introUser ? [
+            'vegetarian' => (bool) $introUser->vegetarian,
+            'allergies' => $introUser->allergies,
+            'extra_info' => $introUser->extra_info,
+        ] : [];
+
+        // Capture the previous values before changing the registration.
+        $beforeRegistration = [
+            'confirmed' => (bool) $mensaUser->confirmed,
+            'is_intro' => (bool) $mensaUser->is_intro,
+            'cooks' => (bool) $mensaUser->cooks,
+            'dishwasher' => (bool) $mensaUser->dishwasher,
+            'vegetarian' => (bool) $mensaUser->vegetarian,
+            'allergies' => $mensaUser->allergies,
+            'extra_info' => $mensaUser->extra_info,
+        ];
 
         // We need to update late, because we might retrieve a new mensaUser when we find a duplicate.
         $mensaUser->cooks = (Auth::check() && (Auth::user()->mensa_admin || Auth::user()->service_user)) &&
@@ -297,6 +316,7 @@ class SigninController extends Controller
             );
 
             if ($request->has('intro') && $introUser) {
+                $introUser->intro_parent_user_id = $mensaUser->user_id;
                 $introUser->confirmation_code = $mensaUser->confirmation_code;
                 $introUser->dishwasher = $mensaUser->dishwasher;
                 $introUser->vegetarian = (bool) $request->has('intro_vegetarian');
@@ -307,7 +327,10 @@ class SigninController extends Controller
                     $this->getValidExtraOptionIds($lockedMensa, $request->input('intro_extra', []))
                 );
             } elseif (!$mensaUser->is_intro) {
-                $mensaUser->intros()->delete();
+                MensaUser::where('mensa_id', $mensaUser->mensa_id)
+                    ->where('user_id', $mensaUser->user_id)
+                    ->where('is_intro', true)
+                    ->delete();
             }
 
             return false;
@@ -343,6 +366,20 @@ class SigninController extends Controller
             );
         } else {
             $this->log($mensa, 'De inschrijving van ' . $mensaUser->user->name . ' is aangepast.');
+        }
+
+        \App\Support\Audit::record($isNewRegistration ? 'mensa.signup.created' : 'mensa.signup.updated', $mensaUser, $isNewRegistration ? [] : $beforeRegistration, [
+            'confirmed' => (bool) $mensaUser->confirmed,
+            'is_intro' => (bool) $mensaUser->is_intro,
+            'cooks' => (bool) $mensaUser->cooks,
+            'dishwasher' => (bool) $mensaUser->dishwasher,
+        ], ['mensa_id' => $mensa->id]);
+        if ($request->has('intro') && $introUser) {
+            \App\Support\Audit::record($isNewIntro ? 'mensa.intro.created' : 'mensa.intro.updated', $introUser, $isNewIntro ? [] : $beforeIntro, [
+                'vegetarian' => (bool) $introUser->vegetarian,
+                'allergies' => $introUser->allergies,
+                'extra_info' => $introUser->extra_info,
+            ], ['mensa_id' => $mensa->id]);
         }
 
         // Do the sending stuffz
@@ -396,9 +433,14 @@ class SigninController extends Controller
             return redirect(route('home'))->with('error', 'Deze mensa is gesloten en je kan je hiervoor dus niet meer uitschrijven.');
         }
 
+        \App\Support\Audit::record('mensa.signup.deleted', $mensaUser, ['deleted' => false], ['deleted' => true], ['mensa_id' => $mensa->id]);
+
         // This is just a soft-delete. This is because we might need to retrieve information later.
         DB::transaction(function () use ($mensaUser) {
-            $mensaUser->intros()->delete();
+            MensaUser::where('mensa_id', $mensaUser->mensa_id)
+                ->where('user_id', $mensaUser->user_id)
+                ->where('is_intro', true)
+                ->delete();
             $mensaUser->delete();
         });
 

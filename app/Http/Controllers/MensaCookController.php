@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\MensaCancelled;
 use App\Mail\MensaPriceChanged;
 use App\Models\Mensa;
+use App\Services\MensaCookService;
 use App\Models\MensaExtraOption;
 use App\Models\MenuItem;
 use App\Traits\Logger;
@@ -20,12 +20,15 @@ class MensaCookController extends Controller
 
     public function __construct(){
         $this->middleware('auth');
-        $this->middleware('IsOperator')->only(['edit', 'cancelMensa']);
+        $this->middleware('IsOperator')->only(['edit']);
     }
 
     public function showOverview(Request $request, $id){
         try {
             /* @var $mensa Mensa */
+            if (is_string($id) && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $id)) {
+                return redirect()->route('mensa.date', ['date' => $id]);
+            }
             $mensa = Mensa::findOrFail($id);
             if(Auth::user()->cant('softEdit', $mensa)){
                 return redirect(route('home'))->with('error', 'Je hebt hier geen rechten voor!');
@@ -92,6 +95,8 @@ class MensaCookController extends Controller
             } else {
                 $mensa = new Mensa();
                 $mensa->title = config('mensa.default.name');
+                $mensa->food_options = \App\Models\MensaSetting::value('default_food_options', '');
+                $mensa->location = \App\Models\MensaSetting::value('default_location', '');
                 $mensa->max_users = config('mensa.default.max_users');
                 $mensa->price = config('mensa.default.price');
                 $mensa->date = Carbon::today()->setTimeFromTimeString(config('mensa.default.start_time'));
@@ -118,6 +123,9 @@ class MensaCookController extends Controller
         if ($isAdmin) {
             $rules += [
                 'title' => 'required|max:191',
+                'food_options' => 'nullable|string|max:5000',
+                'location' => 'nullable|string|max:191',
+                'all_day' => 'sometimes|boolean',
                 'date' => 'required|date',
                 'closing_time' => 'required|date|before:date',
                 'price.*.description' => 'nullable|max:191',
@@ -131,12 +139,16 @@ class MensaCookController extends Controller
 
         $request->validate($rules);
 
+        $beforeMensa = $mensa->exists ? ['title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time, 'max_users' => $mensa->max_users, 'price' => $mensa->price, 'food_options' => $mensa->food_options, 'location' => $mensa->location, 'all_day' => $mensa->all_day, 'all_day' => $mensa->all_day] : [];
         $oldPrice = (float) $mensa->price;
         $newPrice = (float) $request->input('price.0.price');
         $notify = $oldPrice !== $newPrice;
 
         if ($isAdmin) {
             $mensa->title = $request->input('title');
+            $mensa->food_options = $request->input('food_options');
+            $mensa->location = $request->input('location');
+            $mensa->all_day = $request->boolean('all_day');
             $mensa->date = Carbon::parse($request->input('date'));
             $mensa->closing_time = Carbon::parse($request->input('closing_time'));
 
@@ -159,6 +171,11 @@ class MensaCookController extends Controller
         $mensa->save();
 
         $this->log($mensa, 'Mensa gewijzigd');
+        \App\Support\Audit::record($beforeMensa === [] ? 'mensa.created' : 'mensa.updated', $mensa, $beforeMensa, [
+            'title' => $mensa->title, 'date' => $mensa->date, 'closing_time' => $mensa->closing_time,
+            'max_users' => $mensa->max_users, 'price' => $mensa->price,
+            'food_options' => $mensa->food_options, 'location' => $mensa->location,
+        ]);
 
         if ($isAdmin) {
             $syncIds = [];
@@ -222,32 +239,51 @@ class MensaCookController extends Controller
             ->with('info', 'Mensa aangemaakt/gewijzigd!');
     }
 
-    public function cancelMensa(Request $request, $mensaId){
-        try {
-            $mensa = Mensa::findOrFail($mensaId);
-        } catch(ModelNotFoundException $e){
-            return redirect(route('home'))->with('error', 'Mensa niet gevonden!');
+
+    /**
+     * Submit a request to cook for a publicly identified Mensa.
+     */
+    public function requestCook(Request $request, string $publicId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::query()->where('public_id', $publicId)->firstOrFail();
+        $cookService->request($mensa, $request->user());
+
+        return back()->with('info', 'Your cook request was sent for approval.');
+    }
+
+    /**
+     * Display or update the cook's menu and description.
+     */
+    public function editAsCook(Request $request, int $mensaId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $cookService->assertCookCanEdit($mensa, (int) $request->user()->id);
+
+        if ($request->isMethod('get')) {
+            return view('mensae.cook-edit', compact('mensa'));
         }
 
-        if($mensa->max_users <= 0) {
-            return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Deze mensa is al geannuleerd!');
-        }
+        $validated = $request->validate([
+            'title' => 'required|string|max:191',
+            'description' => 'nullable|string|max:5000',
+            'menu' => 'sometimes|array',
+            'menu.*' => 'nullable|string|max:191',
+        ]);
 
-        if($request->isMethod("get")){
-            return view('mensae.confirmcancel', compact('mensa'));
-        }
+        $cookService->updateDetails($mensa, $validated);
 
-        $mensa->max_users = 0;
-        $mensa->save();
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id])
+            ->with('info', 'Mensa details updated.');
+    }
 
-        foreach($mensa->users as $user){
-            if($user->user->email == null)
-                continue;
+    /**
+     * Confirm cook details and lock further cook edits.
+     */
+    public function confirmCook(Request $request, int $mensaId, MensaCookService $cookService)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $cookService->confirm($mensa, (int) $request->user()->id);
 
-            Mail::to($user->user)->send(new MensaCancelled($user));
-        }
-
-        $this->log($mensa, 'Mensa geannuleerd');
-        return redirect(route('mensa.overview', ['mensaId' => $mensa->id]))->with('info', 'Mensa geannuleerd!');
+        return back()->with('info', 'Cook details confirmed. Further editing is locked.');
     }
 }
