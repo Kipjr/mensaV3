@@ -165,10 +165,10 @@ Route::prefix('mensa')->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::post('/share/{publicId}/cook-request', [MensaController::class, 'requestCook'])->name('mensa.cook.request');
-    Route::match(['get', 'post'], '/{mensaId}/cook-edit', [MensaController::class, 'editAsCook'])->name('mensa.cook.edit');
-    Route::post('/{mensaId}/cook-confirm', [MensaController::class, 'confirmCook'])->name('mensa.cook.confirm');
-    Route::post('/{mensaId}/cook/{mensaUserId}/approve', [MensaController::class, 'approveCook'])->name('mensa.cook.approve');
+    Route::post('/share/{publicId}/cook-request', [MensaCookController::class, 'requestCook'])->name('mensa.cook.request');
+    Route::match(['get', 'post'], '/{mensaId}/cook-edit', [MensaCookController::class, 'editAsCook'])->name('mensa.cook.edit');
+    Route::post('/{mensaId}/cook-confirm', [MensaCookController::class, 'confirmCook'])->name('mensa.cook.confirm');
+    Route::post('/{mensaId}/cook/{mensaUserId}/approve', [MensaAdminController::class, 'approveCook'])->name('mensa.cook.approve');
 
     /*
     |--------------------------------------------------------------------------
@@ -176,9 +176,9 @@ Route::prefix('mensa')->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::post('/{mensaId}/cancel-workflow', [MensaController::class, 'cancel'])->name('mensa.workflow.cancel');
-    Route::post('/{mensaId}/uncancel', [MensaController::class, 'uncancel'])->name('mensa.workflow.uncancel');
-    Route::post('/{mensaId}/archive', [MensaController::class, 'archive'])->name('mensa.archive');
+    Route::post('/{mensaId}/cancel-workflow', [MensaAdminController::class, 'cancel'])->name('mensa.workflow.cancel');
+    Route::post('/{mensaId}/uncancel', [MensaAdminController::class, 'uncancel'])->name('mensa.workflow.uncancel');
+    Route::post('/{mensaId}/archive', [MensaAdminController::class, 'archive'])->name('mensa.archive');
 
     /*
     |--------------------------------------------------------------------------
@@ -195,7 +195,7 @@ Route::prefix('mensa')->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::get('/{mensaId}/my-signups', [MensaController::class, 'mySignups'])->name('mensa.my-signups');
+    Route::get('/{mensaId}/my-signups', [MensaRegistrationController::class, 'mySignups'])->name('mensa.my-signups');
     Route::get('/{mensaId}', [MensaCookController::class, 'showOverview'])->name('mensa.overview');
     Route::get('/{mensaId}/signins', [MensaCookController::class, 'showSignins'])->name('mensa.signins');
 
@@ -226,7 +226,7 @@ Route::prefix('mensa')->group(function () {
     Route::match(['get', 'post'], '/{mensaId}/printstate', [MensaAdminController::class, 'printState'])->name('mensa.printstate');
     Route::get('/{mensaId}/logs', [MensaAdminController::class, 'showLogs'])->name('mensa.logs');
     Route::post('/{mensaId}/close', [MensaAdminController::class, 'closeMensa'])->name('mensa.close');
-    Route::get('/{mensaId}/cancel', [MensaCookController::class, 'cancelMensa'])->name('mensa.cancel');
+    Route::match(['get', 'post'], '/{mensaId}/cancel', [MensaAdminController::class, 'cancelMensa'])->name('mensa.cancel');
     Route::match(['get', 'post'], '/{mensaId}/reopen', [MensaAdminController::class, 'openMensa'])->name('mensa.open');
 });
 
