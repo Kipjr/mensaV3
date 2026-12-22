@@ -12,6 +12,8 @@ use App\Mail\MensaState;
 use App\Mail\SigninCancelled;
 use App\Models\Mensa;
 use App\Models\MensaUser;
+use App\Services\MensaCookService;
+use App\Services\MensaLifecycleService;
 use App\Helpers\MSGraphAPI\Application as AzureAppInfo;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
@@ -31,6 +33,10 @@ class MensaAdminController extends MensaCookController
             'newSignin',
             'requestUserLookup',
             'bulkSignin',
+            'approveCook',
+            'cancelMensa',
+            'cancel',
+            'uncancel',
         ]);
         $this->middleware('IsOperator')->only([
             'togglePaid',
@@ -372,4 +378,63 @@ class MensaAdminController extends MensaCookController
             ->with('info', $count . ' intro' . ($count === 1 ? '' : 's') . ' succesvol ingeschreven voor ' . $user->name . '!');
     }
 
+
+    /**
+     * Approve a pending cook request for this Mensa.
+     */
+    public function approveCook(Request $request, int $mensaId, int $mensaUserId, MensaCookService $cookService)
+    {
+        $registration = MensaUser::query()
+            ->where('mensa_id', $mensaId)
+            ->findOrFail($mensaUserId);
+
+        $cookService->approve($registration, (int) $request->user()->id);
+
+        return back()->with('info', 'Cook request approved.');
+    }
+
+    /**
+     * Show the legacy cancellation confirmation page or perform cancellation.
+     * Both legacy and workflow routes use the same lifecycle service.
+     */
+    public function cancelMensa(Request $request, int $mensaId, MensaLifecycleService $lifecycle)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+
+        if ($request->isMethod('get')) {
+            abort_if($mensa->cancelled, 409, 'Mensa is already cancelled.');
+
+            return view('mensae.confirmcancel', compact('mensa'));
+        }
+
+        $lifecycle->cancel($mensa);
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id])
+            ->with('info', 'Mensa cancelled.');
+    }
+
+    public function cancel(int $mensaId, MensaLifecycleService $lifecycle)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $lifecycle->cancel($mensa);
+
+        return redirect()->route('mensa.overview', ['mensaId' => $mensa->id])
+            ->with('info', 'Mensa cancelled.');
+    }
+
+    public function uncancel(int $mensaId, MensaLifecycleService $lifecycle)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $lifecycle->uncancel($mensa);
+
+        return back()->with('info', 'Mensa cancellation reverted.');
+    }
+
+    public function archive(int $mensaId, MensaLifecycleService $lifecycle)
+    {
+        $mensa = Mensa::findOrFail($mensaId);
+        $lifecycle->archive($mensa);
+
+        return back()->with('info', 'Mensa hidden from regular users.');
+    }
 }
