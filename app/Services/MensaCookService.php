@@ -113,6 +113,8 @@ class MensaCookService
                     'dishwasher' => false,
                     'confirmation_code' => bin2hex(random_bytes(32)),
                     'vegetarian' => false,
+                    'allergies' => null,
+                    'extra_info' => null,
                 ]);
             } elseif ($registration->trashed()) {
                 abort_if($lockedMensa->users()->count() >= $lockedMensa->max_users, 409, 'This Mensa is full.');
