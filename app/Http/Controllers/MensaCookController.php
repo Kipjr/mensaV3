@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\MensaCancelled;
 use App\Mail\MensaPriceChanged;
 use App\Models\Mensa;
+use App\Services\MensaCookService;
 use App\Models\MensaExtraOption;
 use App\Models\MenuItem;
 use App\Traits\Logger;
@@ -20,7 +20,7 @@ class MensaCookController extends Controller
 
     public function __construct(){
         $this->middleware('auth');
-        $this->middleware('IsOperator')->only(['edit', 'cancelMensa']);
+        $this->middleware('IsOperator')->only(['edit']);
     }
 
     public function showOverview(Request $request, $id){
